@@ -15,13 +15,13 @@ import (
 )
 
 const (
-	gptImage2RawBase             = "https://raw.githubusercontent.com/tigerowo/awesome-gpt-image-2-prompts/main"
-	awesomeGptImageRawBase       = "https://raw.githubusercontent.com/ZeroLu/awesome-gpt-image/main"
-	awesomeGpt4oImagePromptsBase = "https://raw.githubusercontent.com/ImgEdify/Awesome-GPT4o-Image-Prompts/main"
-	youMindGptImage2RawBase      = "https://raw.githubusercontent.com/YouMind-OpenLab/awesome-gpt-image-2/main"
-	youMindNanoBananaProRawBase  = "https://raw.githubusercontent.com/YouMind-OpenLab/awesome-nano-banana-pro-prompts/main"
-	xianyuAwesomeGptImage2RawBase = "https://raw.githubusercontent.com/xianyu110/awesome-gptimage2/main"
-	davidWuGptImage2RawBase      = "https://raw.githubusercontent.com/davidwuw0811-boop/awesome-gpt-image2-prompts/main"
+	gptImage2RawBase             = "https://gcore.jsdelivr.net/gh/tigerowo/awesome-gpt-image-2-prompts@main"
+	awesomeGptImageRawBase       = "https://gcore.jsdelivr.net/gh/ZeroLu/awesome-gpt-image@main"
+	awesomeGpt4oImagePromptsBase = "https://gcore.jsdelivr.net/gh/ImgEdify/Awesome-GPT4o-Image-Prompts@main"
+	youMindGptImage2RawBase      = "https://gcore.jsdelivr.net/gh/YouMind-OpenLab/awesome-gpt-image-2@main"
+	youMindNanoBananaProRawBase  = "https://gcore.jsdelivr.net/gh/YouMind-OpenLab/awesome-nano-banana-pro-prompts@main"
+	xianyuAwesomeGptImage2RawBase = "https://gcore.jsdelivr.net/gh/xianyu110/awesome-gptimage2@main"
+	davidWuGptImage2RawBase      = "https://gcore.jsdelivr.net/gh/davidwuw0811-boop/awesome-gpt-image2-prompts@main"
 )
 
 var gptImage2CaseFiles = []string{"README.md", "cases/ad-creative.md", "cases/character.md", "cases/comparison.md", "cases/ecommerce.md", "cases/portrait.md", "cases/poster.md", "cases/ui.md"}
