@@ -18,10 +18,18 @@ func New() *gin.Engine {
 	})
 	api.POST("/auth/register", gin.WrapF(handler.Register))
 	api.POST("/auth/login", gin.WrapF(handler.Login))
+	api.POST("/auth/adopt", gin.WrapF(handler.Adopt))
 	api.GET("/auth/linux-do/authorize", gin.WrapF(handler.LinuxDoAuthorize))
 	api.GET("/auth/linux-do/callback", gin.WrapF(handler.LinuxDoCallback))
 	api.GET("/auth/me", middleware.OptionalAuth, gin.WrapF(handler.CurrentUser))
+	newAPIProxy := api.Group("/newapi", middleware.UserAuth)
+	newAPIProxy.GET("/tokens", gin.WrapF(handler.NewAPITokens))
+	newAPIProxy.GET("/validate", gin.WrapF(handler.NewAPIValidate))
+	newAPIProxy.POST("/tokens/:id/key", func(c *gin.Context) {
+		handler.NewAPITokenKey(c.Writer, c.Request, c.Param("id"))
+	})
 	api.GET("/settings", gin.WrapF(handler.Settings))
+	api.GET("/banners", gin.WrapF(handler.Banners))
 	api.GET("/storage/config", gin.WrapF(handler.StorageConfig))
 	api.GET("/files/:id", func(c *gin.Context) {
 		handler.FileInfo(c.Writer, c.Request, c.Param("id"))
@@ -191,6 +199,8 @@ func New() *gin.Engine {
 	admin.DELETE("/assets/:id", func(c *gin.Context) {
 		handler.AdminDeleteAsset(c.Writer, c.Request, c.Param("id"))
 	})
+	admin.GET("/banners", gin.WrapF(handler.AdminBanners))
+	admin.PUT("/banners", gin.WrapF(handler.AdminReplaceBanners))
 
 	router.NoRoute(middleware.NotFoundJSON)
 

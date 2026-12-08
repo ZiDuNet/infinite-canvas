@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { AUTH_TOKEN_KEY, fetchCurrentUser, login, register, type AuthPayload, type AuthUser } from "@/services/api/auth";
+import { AUTH_TOKEN_KEY, adoptSession, fetchCurrentUser, login, register, type AuthPayload, type AuthUser } from "@/services/api/auth";
 
 type UserStore = {
     token: string;
@@ -15,6 +15,7 @@ type UserStore = {
     hydrateUser: () => Promise<void>;
     login: (payload: AuthPayload) => Promise<AuthUser>;
     register: (payload: AuthPayload) => Promise<AuthUser>;
+    adopt: (accessToken: string) => Promise<AuthUser>;
 };
 
 export const useUserStore = create<UserStore>()(
@@ -59,6 +60,17 @@ export const useUserStore = create<UserStore>()(
                 set({ isLoading: true });
                 try {
                     const session = await register(payload);
+                    set({ token: session.token, user: session.user, isReady: true, isLoading: false });
+                    return session.user;
+                } catch (error) {
+                    set({ isLoading: false });
+                    throw error;
+                }
+            },
+            adopt: async (accessToken) => {
+                set({ isLoading: true });
+                try {
+                    const session = await adoptSession(accessToken);
                     set({ token: session.token, user: session.user, isReady: true, isLoading: false });
                     return session.user;
                 } catch (error) {

@@ -78,11 +78,13 @@ func DB() (*gorm.DB, error) {
 		}
 		dbErr = db.AutoMigrate(
 			&model.User{},
+			&model.UserUpstreamToken{},
 			&model.CreditLog{},
 			&model.Prompt{},
 			&model.AgentSkill{},
 			&model.AgentSkillFile{},
 			&model.Asset{},
+			&model.Banner{},
 			&model.Setting{},
 			&model.CreativeWorkflow{},
 			&model.UserConfig{},

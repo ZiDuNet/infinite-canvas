@@ -3,6 +3,7 @@ package config
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,8 @@ type Config struct {
 	AdminPassword       string `env:"ADMIN_PASSWORD" envDefault:"infinite-canvas"`
 	JWTSecret           string `env:"JWT_SECRET" envDefault:"infinite-canvas"`
 	JWTExpireHours      int    `env:"JWT_EXPIRE_HOURS" envDefault:"168"`
+	AuthMode            string `env:"AUTH_MODE" envDefault:"local"`
+	NewAPIBaseURL       string `env:"NEW_API_BASE_URL" envDefault:"https://aiapi2.leefun.top"`
 	StorageDriver       string `env:"STORAGE_DRIVER" envDefault:"sqlite"`
 	DatabaseDSN         string `env:"DATABASE_DSN" envDefault:"data/infinite-canvas.db"`
 	LinuxDoAuthorizeURL string `env:"LINUX_DO_AUTHORIZE_URL" envDefault:"https://connect.linux.do/oauth2/authorize"`
@@ -27,11 +30,19 @@ type Config struct {
 
 var Cfg Config
 
+// 鉴权模式取值。默认 local，保留原有的本地用户名密码登录。
+const (
+	AuthModeLocal  = "local"
+	AuthModeNewAPI = "newapi"
+	AuthModeEmbed  = "embed"
+)
+
 func Load() error {
 	_ = godotenv.Load()
 	if err := env.Parse(&Cfg); err != nil {
 		return err
 	}
+	normalizeAuthMode()
 	normalizeDockerSQLiteDSN("/app/data")
 	if strings.TrimSpace(Cfg.JWTSecret) == "" || Cfg.JWTSecret == "infinite-canvas" {
 		secret, err := randomSecret()
@@ -41,6 +52,24 @@ func Load() error {
 		Cfg.JWTSecret = secret
 	}
 	return nil
+}
+
+// normalizeAuthMode 把 AUTH_MODE 归一化为小写并校验取值，非法值回退 local 并打印告警。
+func normalizeAuthMode() {
+	mode := strings.ToLower(strings.TrimSpace(Cfg.AuthMode))
+	switch mode {
+	case AuthModeLocal, AuthModeNewAPI, AuthModeEmbed:
+		Cfg.AuthMode = mode
+	default:
+		log.Printf("WARNING: unknown AUTH_MODE %q, falling back to %q", Cfg.AuthMode, AuthModeLocal)
+		Cfg.AuthMode = AuthModeLocal
+	}
+	Cfg.NewAPIBaseURL = strings.TrimRight(strings.TrimSpace(Cfg.NewAPIBaseURL), "/")
+}
+
+// UsesUpstreamAuth 表示登录是否由 new-api 承担（newapi、embed 两种模式）。
+func UsesUpstreamAuth() bool {
+	return Cfg.AuthMode == AuthModeNewAPI || Cfg.AuthMode == AuthModeEmbed
 }
 
 func normalizeDockerSQLiteDSN(appDataDir string) {

@@ -77,12 +77,12 @@ type WorkflowEntry struct {
 }
 
 type WorkflowSummary struct {
-	Provider   string  `json:"provider"`
-	Kind       string  `json:"kind"`
-	WorkflowID string  `json:"workflowId"`
-	Title      string  `json:"title"`
-	Capability string  `json:"capability"`
-	Enabled    bool    `json:"enabled"`
+	Provider   string `json:"provider"`
+	Kind       string `json:"kind"`
+	WorkflowID string `json:"workflowId"`
+	Title      string `json:"title"`
+	Capability string `json:"capability"`
+	Enabled    bool   `json:"enabled"`
 }
 
 // ModelCost 模型算力点配置。
@@ -134,9 +134,17 @@ type PublicModelChannelInfo struct {
 
 // PublicSetting 公开配置。
 type PublicSetting struct {
-	ModelChannel PublicModelChannelSetting `json:"modelChannel"`
-	Auth         PublicAuthSetting         `json:"auth"`
-	Storage      PublicStorageSetting      `json:"storage"`
+	ModelChannel  PublicModelChannelSetting   `json:"modelChannel"`
+	Auth          PublicAuthSetting           `json:"auth"`
+	Storage       PublicStorageSetting        `json:"storage"`
+	Announcements []PublicAnnouncementSetting `json:"announcements"`
+}
+
+// PublicAnnouncementSetting 是顶部条幅的一条公告，运营在后台维护。
+type PublicAnnouncementSetting struct {
+	Text     string `json:"text"`
+	LinkText string `json:"linkText"`
+	LinkURL  string `json:"linkUrl"`
 }
 
 type PublicStorageSetting struct {
@@ -153,6 +161,7 @@ type PublicStorageConfig struct {
 type PublicAuthSetting struct {
 	AllowRegister *bool                    `json:"allowRegister"`
 	LinuxDo       PublicLinuxDoAuthSetting `json:"linuxDo"`
+	Mode          string                   `json:"mode"`
 }
 
 type PublicLinuxDoAuthSetting struct {
@@ -191,26 +200,26 @@ type PrivateStorageSetting struct {
 }
 
 type StorageProvider struct {
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Type              string `json:"type"`
-	Endpoint          string `json:"endpoint"`
-	AllowPrivateNetwork bool `json:"allowPrivateNetwork,omitempty"`
-	Region            string `json:"region"`
-	Bucket            string `json:"bucket"`
-	BucketInHost      bool   `json:"bucketInHost,omitempty"`
-	AccessKeyID       string `json:"accessKeyId"`
-	SecretAccessKey   string `json:"secretAccessKey"`
-	PublicBaseURL     string `json:"publicBaseUrl"`
-	PathPrefix        string `json:"pathPrefix"`
-	Username          string `json:"username"`
-	Password          string `json:"password"`
-	Weight            int    `json:"weight"`
-	Enabled           bool   `json:"enabled"`
-	OwnerUserID       string `json:"ownerUserId"`
-	CapacityBytes     int64  `json:"capacityBytes"`
-	CapacityCheckedAt string `json:"capacityCheckedAt"`
-	CapacityExceeded  bool   `json:"capacityExceeded"`
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Type                string `json:"type"`
+	Endpoint            string `json:"endpoint"`
+	AllowPrivateNetwork bool   `json:"allowPrivateNetwork,omitempty"`
+	Region              string `json:"region"`
+	Bucket              string `json:"bucket"`
+	BucketInHost        bool   `json:"bucketInHost,omitempty"`
+	AccessKeyID         string `json:"accessKeyId"`
+	SecretAccessKey     string `json:"secretAccessKey"`
+	PublicBaseURL       string `json:"publicBaseUrl"`
+	PathPrefix          string `json:"pathPrefix"`
+	Username            string `json:"username"`
+	Password            string `json:"password"`
+	Weight              int    `json:"weight"`
+	Enabled             bool   `json:"enabled"`
+	OwnerUserID         string `json:"ownerUserId"`
+	CapacityBytes       int64  `json:"capacityBytes"`
+	CapacityCheckedAt   string `json:"capacityCheckedAt"`
+	CapacityExceeded    bool   `json:"capacityExceeded"`
 }
 
 type StorageCapacityCheckSetting struct {

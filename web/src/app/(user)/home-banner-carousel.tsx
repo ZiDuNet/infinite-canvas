@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, useRef, useState, type PointerEvent } from "react";
+import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button, Modal } from "antd";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { fetchBanners, type Banner } from "@/services/api/banners";
 
 export type HomeBanner = {
     imageUrl: string;
@@ -12,6 +13,13 @@ export type HomeBanner = {
     linkUrl?: string;
     alt: string;
 };
+
+
+function toHomeBanners(items: Banner[]): HomeBanner[] {
+    return items
+        .filter((item) => item.enabled && item.imageUrl)
+        .map((item) => ({ imageUrl: item.imageUrl, videoUrl: "", linkUrl: item.link, alt: item.title || item.subtitle || "无限画布" }));
+}
 
 const BANNER_WIDTH = "min(calc(100vw - 2rem), clamp(420px, 34vw, 520px))";
 const SIDE_BANNER_WIDTH = "min(calc(94vw - 1.88rem), clamp(394.8px, 31.96vw, 488.8px))";
@@ -23,14 +31,33 @@ const AnimatedBannerImage = memo(function AnimatedBannerImage({ src, alt }: { sr
     return <img src={src} alt={alt} draggable={false} decoding="async" className="block h-full w-full select-none rounded-[inherit] object-cover" />;
 });
 
-export const HomeBannerCarousel = memo(function HomeBannerCarousel({ banners }: { banners: HomeBanner[] }) {
+export const HomeBannerCarousel = memo(function HomeBannerCarousel() {
     const [activePosition, setActivePosition] = useState(0);
-    const activeIndex =
-        ((activePosition % banners.length) + banners.length) % banners.length;
+    const [remoteBanners, setRemoteBanners] = useState<HomeBanner[]>([]);
     const [activeVideoUrl, setActiveVideoUrl] = useState("");
     const carouselRef = useRef<HTMLDivElement>(null);
     const pointerStartRef = useRef<number | null>(null);
     const draggedRef = useRef(false);
+
+    useEffect(() => {
+        let active = true;
+        void fetchBanners()
+            .then((items) => {
+                if (active) setRemoteBanners(toHomeBanners(items));
+            })
+            .catch(() => {
+                if (active) setRemoteBanners([]);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const banners = remoteBanners;
+    // 运营没配轮播图（或接口不可用）时直接不渲染，不再回退到内置推广图。
+    if (banners.length === 0) return null;
+    const activeIndex =
+        ((activePosition % banners.length) + banners.length) % banners.length;
     const visibleBanners = [-1, 0, 1].map((offset) => {
         const position = activePosition + offset;
         const index =
@@ -208,7 +235,7 @@ export const HomeBannerCarousel = memo(function HomeBannerCarousel({ banners }: 
             </div>
             <div className="mt-1 flex items-center justify-center gap-2" aria-label="Banner 切换">
                 {banners.map((banner, index) => (
-                    <button key={banner.imageUrl} type="button" className={cn("h-1.5 rounded-full transition-all", index === activeIndex ? "w-6 bg-stone-700 dark:bg-stone-200" : "w-2 bg-stone-300 dark:bg-stone-700")} onClick={() => selectBanner(index)} aria-label={"切换到第 " + (index + 1) + " 张"} />
+                    <button key={`${banner.imageUrl}-${index}`} type="button" className={cn("h-1.5 rounded-full transition-all", index === activeIndex ? "w-6 bg-stone-700 dark:bg-stone-200" : "w-2 bg-stone-300 dark:bg-stone-700")} onClick={() => selectBanner(index)} aria-label={"切换到第 " + (index + 1) + " 张"} />
                 ))}
             </div>
             <Modal open={Boolean(activeVideoUrl)} footer={null} centered width={960} destroyOnHidden onCancel={() => setActiveVideoUrl("")}>

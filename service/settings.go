@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tigerowo/infinite-canvas/config"
 	"github.com/tigerowo/infinite-canvas/model"
 	"github.com/tigerowo/infinite-canvas/repository"
 )
@@ -25,6 +26,12 @@ var adminModelHTTPClient = &http.Client{Timeout: 30 * time.Second}
 func PublicSettings() (model.PublicSetting, error) {
 	settings, err := repository.GetSettings()
 	settings = normalizeSettings(settings)
+	settings.Public.Auth.Mode = config.Cfg.AuthMode
+	// /api/settings 也要带上对象存储状态，否则前端拿到的 storage 永远是零值，
+	// 判断「能不能同步到云端」时会得出错误结论。
+	if storageConfig, storageErr := PublicStorageConfig(); storageErr == nil {
+		settings.Public.Storage = storageConfig.PublicStorageSetting
+	}
 	settings.Public.ModelChannel.Channels = publicChannelInfos(settings.Private.Channels, settings.Public.ModelChannel.AvailableModels, settings.Public.ModelChannel.AvailableWorkflows)
 	if len(settings.Public.ModelChannel.AvailableModels) == 0 {
 		settings.Public.ModelChannel.AvailableModels = enabledChannelModels(settings.Private.Channels)
@@ -213,6 +220,12 @@ func normalizePublicSettingWithChannels(setting model.PublicSetting, channels []
 	if setting.Auth.AllowRegister == nil {
 		enabled := true
 		setting.Auth.AllowRegister = &enabled
+	}
+	// 上游账号体系下注册在上游完成，前端不展示注册入口，
+	// 否则用户点进去只会拿到 403。
+	if config.Cfg.AuthMode != config.AuthModeLocal {
+		disabled := false
+		setting.Auth.AllowRegister = &disabled
 	}
 	setting.ModelChannel.AvailableModels = filterEnabledModels(setting.ModelChannel.AvailableModels, enabledChannelModels(channels))
 	workflows := []string{}

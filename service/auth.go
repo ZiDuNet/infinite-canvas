@@ -63,6 +63,9 @@ func EnsureDefaultAdmin() error {
 }
 
 func Register(username string, password string) (model.AuthSession, error) {
+	if config.Cfg.AuthMode != config.AuthModeLocal {
+		return model.AuthSession{}, safeMessageError{message: registrationManagedMessage}
+	}
 	settings, err := repository.GetSettings()
 	if err != nil {
 		return model.AuthSession{}, err
@@ -278,6 +281,9 @@ func SaveUser(user model.User, password string) (model.User, error) {
 		user.Extra = saved.Extra
 		if user.LinuxDoID == "" {
 			user.LinuxDoID = saved.LinuxDoID
+		}
+		if user.ExternalID == "" {
+			user.ExternalID = saved.ExternalID
 		}
 		user.LastLoginAt = saved.LastLoginAt
 	}

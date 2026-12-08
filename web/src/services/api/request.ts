@@ -22,6 +22,19 @@ export function serializeApiParams(params?: ApiParams) {
     return queryParams;
 }
 
+/**
+ * 部署在子路径（如 /canvas）时，Next 的 basePath 只会自动处理页面路由与静态资源，
+ * `fetch`/axios 里的绝对路径不会带上它，这里统一补一次。
+ */
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
+
+export function withBasePath(url: string) {
+    if (!BASE_PATH) return url;
+    if (!url.startsWith("/")) return url;
+    if (url === BASE_PATH || url.startsWith(BASE_PATH + "/")) return url;
+    return BASE_PATH + url;
+}
+
 export async function apiGet<T>(url: string, params?: ApiParams, token?: string) {
     return apiRequest<T>({
         url,
@@ -43,6 +56,18 @@ export async function apiPost<T>(url: string, body?: unknown, token?: string) {
     });
 }
 
+export async function apiPut<T>(url: string, body?: unknown, token?: string) {
+    return apiRequest<T>({
+        url,
+        method: "PUT",
+        data: body ?? {},
+        headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+    });
+}
+
 export async function apiDelete<T>(url: string, token?: string) {
     return apiRequest<T>({
         url,
@@ -51,11 +76,11 @@ export async function apiDelete<T>(url: string, token?: string) {
     });
 }
 
-async function apiRequest<T>(config: { url: string; method: "GET" | "POST" | "DELETE"; params?: ApiParams; data?: unknown; headers?: Record<string, string> }) {
+async function apiRequest<T>(config: { url: string; method: "GET" | "POST" | "PUT" | "DELETE"; params?: ApiParams; data?: unknown; headers?: Record<string, string> }) {
     let response;
     try {
         response = await axios.request<ApiResponse<T>>({
-            url: config.url,
+            url: withBasePath(config.url),
             method: config.method,
             params: config.params,
             paramsSerializer: { serialize: (params) => serializeApiParams(params as ApiParams).toString() },

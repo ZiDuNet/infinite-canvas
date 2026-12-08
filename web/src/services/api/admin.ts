@@ -4,6 +4,7 @@ import type { WorkflowEntry, WorkflowSummary } from "@/lib/workflow-channel";
 import { apiDelete, apiGet, apiPost, compactApiParams } from "@/services/api/request";
 import type { Prompt, PromptListResponse } from "@/services/api/prompts";
 import type { AgentSkill, AgentSkillFile } from "@/services/api/agent-skills";
+import type { AuthMode } from "@/services/api/auth";
 
 export type AdminPromptCategory = {
     category: string;
@@ -244,6 +245,7 @@ export type AdminPublicSettings = {
     modelChannel: AdminPublicModelChannelSettings;
     auth: {
         allowRegister: boolean;
+        mode?: AuthMode;
         linuxDo: {
             enabled: boolean;
         };
@@ -252,6 +254,11 @@ export type AdminPublicSettings = {
         mode: string;
         allowUserProvider: boolean;
     };
+    announcements?: Array<{
+        text: string;
+        linkText?: string;
+        linkUrl?: string;
+    }>;
 };
 
 export type AdminStorageProvider = {

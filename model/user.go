@@ -27,6 +27,7 @@ type User struct {
 	Credits     float64    `json:"credits" gorm:"type:decimal(20,2)"`
 	GithubID    string     `json:"githubId" gorm:"size:191"`
 	LinuxDoID   string     `json:"linuxDoId" gorm:"index"`
+	ExternalID  string     `json:"externalId" gorm:"size:191;index"`
 	WechatID    string     `json:"wechatId" gorm:"size:191"`
 	Status      UserStatus `json:"status" gorm:"size:32"`
 	LastLoginAt string     `json:"lastLoginAt" gorm:"size:64"`

@@ -2,41 +2,39 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { directAIProviderForProtocol, modelChannelApiKeyUrls, modelChannelDefaultBaseUrls, modelChannelProtocolOptions } from "./model-channel";
 
-test("built-in protocol options retain both settings panels' labels and order", () => {
+test("built-in protocol options keep LeeFun first and drop retired channels", () => {
     assert.deepEqual(modelChannelProtocolOptions, [
+        { label: "LeeFun 中转", value: "leefun" },
+        { label: "LeeFun-视频", value: "leefun-video" },
         { label: "OpenAI", value: "openai" },
         { label: "Gemini", value: "gemini" },
-        { label: "Grok2API", value: "grok2api" },
-        { label: "MiniMax & METASO", value: "minimax" },
-        { label: "APIMart", value: "apimart" },
-        { label: "TokenDance", value: "tokendance" },
-        { label: "RunningHub", value: "runninghub" },
-        { label: "ComfyUI", value: "comfyui" },
-        { label: "AutoDL", value: "autodl" },
         { label: "火山方舟", value: "ark" },
-        { label: "KIE", value: "kie" },
-        { label: "MiMo", value: "mimo" },
+        { label: "ComfyUI", value: "comfyui" },
     ]);
 });
 
 test("built-in protocols retain all existing default URLs and API Key links", () => {
     assert.deepEqual(modelChannelDefaultBaseUrls, {
+        leefun: "https://aiapi2.leefun.top",
+        "leefun-video": "https://aiapi2.leefun.top",
         openai: "https://api.openai.com",
         gemini: "https://generativelanguage.googleapis.com",
+        ark: "https://ark.cn-beijing.volces.com/api/v3",
+        comfyui: "",
         grok2api: "",
         minimax: "https://metaso.cn/api/minimax",
         apimart: "https://api.apimart.ai/v1",
+        "88api": "https://88api.ai/v1",
+        tokendance: "https://tokendance.space/gateway/v1",
         runninghub: "https://www.runninghub.cn",
-        comfyui: "",
         autodl: "https://autodl.art",
-        ark: "https://ark.cn-beijing.volces.com/api/v3",
         kie: "https://api.kie.ai/api/v1",
         mimo: "https://api.xiaomimimo.com",
-        tokendance: "https://tokendance.space/gateway/v1",
     });
     assert.deepEqual(modelChannelApiKeyUrls, {
         minimax: "https://metaso.cn/minimax-h3/?s=tt",
         apimart: "https://apimart.ai/register?aff=fWMrEv",
+        "88api": "https://88api.ai/sign-up?aff=25ty",
         mimo: "https://platform.xiaomimimo.com/?ref=JFZQR2",
     });
 });
@@ -47,7 +45,7 @@ test("public parameter translation eligibility keeps exact protocol matching", (
     assert.equal(directAIProviderForProtocol("autodl"), "autodl");
     assert.equal(directAIProviderForProtocol("ark"), "ark");
     assert.equal(directAIProviderForProtocol("tokendance"), "tokendance");
-    for (const protocol of ["openai", "gemini", "grok2api", "minimax", "mimo", "KIE", " kie ", "APIMart", "ARK", " ark ", "", "unknown"]) {
+    for (const protocol of ["leefun", "leefun-video", "openai", "gemini", "comfyui", "grok2api", "minimax", "mimo", "88api", "runninghub", "KIE", " kie ", "APIMart", "ARK", " ark ", "", "unknown"]) {
         assert.equal(directAIProviderForProtocol(protocol), null, protocol);
     }
 });

@@ -25,12 +25,18 @@ export type AuthPayload = {
     password: string;
 };
 
+export type AuthMode = "local" | "newapi" | "embed";
+
 export async function login(payload: AuthPayload) {
     return apiPost<AuthSession>("/api/auth/login", payload);
 }
 
 export async function register(payload: AuthPayload) {
     return apiPost<AuthSession>("/api/auth/register", payload);
+}
+
+export async function adoptSession(accessToken: string) {
+    return apiPost<AuthSession>("/api/auth/adopt", { accessToken });
 }
 
 export async function fetchCurrentUser(token?: string) {

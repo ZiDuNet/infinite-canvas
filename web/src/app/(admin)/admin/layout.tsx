@@ -1,6 +1,6 @@
 "use client";
 
-import { AuditOutlined, FileTextOutlined, HomeOutlined, LogoutOutlined, PictureOutlined, SettingOutlined, ToolOutlined, TransactionOutlined, UserOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, AuditOutlined, FileTextOutlined, HomeOutlined, LogoutOutlined, NotificationOutlined, PictureOutlined, SettingOutlined, ToolOutlined, TransactionOutlined, UserOutlined } from "@ant-design/icons";
 import { Button, Flex, Layout, Menu, Typography, theme } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -18,6 +18,8 @@ const adminMenus = [
     { key: "/admin/prompts", icon: <FileTextOutlined />, label: "提示词管理" },
     { key: "/admin/skills", icon: <ToolOutlined />, label: "Skill 管理" },
     { key: "/admin/assets", icon: <PictureOutlined />, label: "素材库" },
+    { key: "/admin/banners", icon: <AppstoreOutlined />, label: "轮播图" },
+    { key: "/admin/announcements", icon: <NotificationOutlined />, label: "顶部公告" },
     { key: "/admin/settings", icon: <SettingOutlined />, label: "系统设置" },
 ];
 
@@ -31,20 +33,24 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     const logout = useUserStore((state) => state.clearSession);
     const activeKey = pathname.startsWith("/admin/settings")
         ? "/admin/settings"
-        : pathname.startsWith("/admin/assets")
-          ? "/admin/assets"
-          : pathname.startsWith("/admin/skills")
-            ? "/admin/skills"
-            : pathname.startsWith("/admin/prompts")
-              ? "/admin/prompts"
-              : pathname.startsWith("/admin/ai-logs")
-                ? "/admin/ai-logs"
-                : pathname.startsWith("/admin/credit-logs")
-                  ? "/admin/credit-logs"
-                  : pathname.startsWith("/admin/users")
-                    ? "/admin/users"
-                    : "";
-    const pageTitle = pathname.startsWith("/admin/settings") ? "系统设置" : pathname.startsWith("/admin/assets") ? "素材库管理" : pathname.startsWith("/admin/skills") ? "Skill 管理" : pathname.startsWith("/admin/prompts") ? "提示词管理" : pathname.startsWith("/admin/ai-logs") ? "AI 日志" : pathname.startsWith("/admin/credit-logs") ? "算力点日志" : "用户管理";
+        : pathname.startsWith("/admin/banners")
+          ? "/admin/banners"
+        : pathname.startsWith("/admin/announcements")
+          ? "/admin/announcements"
+          : pathname.startsWith("/admin/assets")
+            ? "/admin/assets"
+            : pathname.startsWith("/admin/skills")
+              ? "/admin/skills"
+              : pathname.startsWith("/admin/prompts")
+                ? "/admin/prompts"
+                : pathname.startsWith("/admin/ai-logs")
+                  ? "/admin/ai-logs"
+                  : pathname.startsWith("/admin/credit-logs")
+                    ? "/admin/credit-logs"
+                    : pathname.startsWith("/admin/users")
+                      ? "/admin/users"
+                      : "";
+    const pageTitle = pathname.startsWith("/admin/settings") ? "系统设置" : pathname.startsWith("/admin/banners") ? "轮播图管理" : pathname.startsWith("/admin/assets") ? "素材库管理" : pathname.startsWith("/admin/skills") ? "Skill 管理" : pathname.startsWith("/admin/prompts") ? "提示词管理" : pathname.startsWith("/admin/ai-logs") ? "AI 日志" : pathname.startsWith("/admin/credit-logs") ? "算力点日志" : "用户管理";
 
     useEffect(() => {
         if (!isReady) return;

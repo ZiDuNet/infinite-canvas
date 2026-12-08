@@ -9,6 +9,9 @@ import { fetchCurrentUser } from "@/services/api/auth";
 import { useConfigStore } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 
+// 账号注册统一在 new-api 完成，这里只做指引。部署时可用环境变量覆盖。
+const SIGNUP_URL = process.env.NEXT_PUBLIC_SIGNUP_URL || "https://aiapi2.leefun.top/sign-up";
+
 type LoginFormValues = {
     username: string;
     password: string;
@@ -42,7 +45,14 @@ function LoginContent() {
     const setSession = useUserStore((state) => state.setSession);
     const isLoading = useUserStore((state) => state.isLoading);
     const linuxDoEnabled = useConfigStore((state) => state.publicSettings?.auth?.linuxDo?.enabled === true);
-    const allowRegister = useConfigStore((state) => state.publicSettings?.auth?.allowRegister !== false);
+    const authMode = useConfigStore((state) => state.publicSettings?.auth?.mode ?? "local");
+    // 嵌在宿主页面里说明已经登录过了，不用再引导注册。
+    const [embedded, setEmbedded] = useState(false);
+    useEffect(() => {
+        setEmbedded(window.parent !== window);
+    }, []);
+    // 仅 local 模式允许在本项目注册，newapi / embed 模式的注册由上游服务管理。
+    const allowRegister = useConfigStore((state) => state.publicSettings?.auth?.allowRegister !== false) && authMode === "local";
     const [mode, setMode] = useState<"login" | "register">("login");
     const redirect = safeRedirect(searchParams.get("redirect"));
 
@@ -94,10 +104,23 @@ function LoginContent() {
                             mask: "url(/logo.svg) center / contain no-repeat",
                             WebkitMask: "url(/logo.svg) center / contain no-repeat",
                         }}
-                        aria-label="无限画布"
+                        aria-label="工作台"
                     />
                     <h1 className="text-3xl font-semibold tracking-normal text-stone-950 dark:text-stone-100">账号登录</h1>
-                    <p className="mt-3 text-base leading-7 text-stone-500 dark:text-stone-400">支持账号密码和 Linux.do 登录。</p>
+                    <p className="mt-3 text-base leading-7 text-stone-500 dark:text-stone-400">{authMode === "local" ? "支持账号密码和 Linux.do 登录。" : "支持账号密码登录；从平台内嵌打开时会自动登录。"}</p>
+                    {authMode === "local" || embedded ? null : (
+                        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+                            还没有账号？
+                            <a
+                                href={SIGNUP_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sky-600 hover:underline dark:text-sky-400"
+                            >
+                                去主站注册
+                            </a>
+                        </p>
+                    )}
                 </div>
 
                 <Form<LoginFormValues> layout="vertical" size="large" requiredMark={false} onFinish={submit}>

@@ -176,6 +176,19 @@ func proxyAIRequest(w http.ResponseWriter, r *http.Request, path string) {
 	if serveParameterTranslation(w, r, body, path, channel, user, credits, startedAt) {
 		return
 	}
+
+	// LeeFun 的 ImageRequest.images 同样是 URL 数组，内联 data URL 会被上游拒绝，
+	// 这里在转发前统一换成上传后的地址；其它渠道原样通过。
+	if isLeeFunChannel(channel) || isLeeFunVideoChannel(channel) {
+		normalizedBody, normalizeErr := normalizeLeeFunInlineMedia(r.Context(), body, contentType)
+		if normalizeErr != nil {
+			log.Printf("AI inline media normalize failed: model=%s err=%v", modelName, normalizeErr)
+			Fail(w, normalizeErr.Error())
+			return
+		}
+		body = normalizedBody
+	}
+
 	upstreamPath := resolveAIProxyPath(channel, modelName, path)
 	prepared, _, err := prepareAIProtocolRequest(aiProtocolRequest{
 		mode: aiProtocolProxyRequest, body: body, contentType: contentType, modelName: modelName,

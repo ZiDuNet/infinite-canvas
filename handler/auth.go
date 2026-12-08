@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/tigerowo/infinite-canvas/config"
 	"github.com/tigerowo/infinite-canvas/model"
 	"github.com/tigerowo/infinite-canvas/service"
 )
@@ -18,6 +19,17 @@ type loginRequest struct {
 type registerRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+}
+
+type adoptRequest struct {
+	AccessToken string `json:"accessToken"`
+}
+
+// registrationDisabledResponse 上游接管注册时的响应，同时保留项目通用的 code/data/msg 结构。
+type registrationDisabledResponse struct {
+	response
+	Success bool   `json:"success"`
+	Message string `json:"message"`
 }
 
 type saveUserRequest struct {
@@ -35,6 +47,17 @@ type adjustUserCreditsRequest struct {
 }
 
 func Register(w http.ResponseWriter, r *http.Request) {
+	// 账号注册统一在 new-api 完成，本项目不代注册。
+	if config.Cfg.AuthMode != config.AuthModeLocal {
+		message := service.RegistrationManagedMessage()
+		writeJSONWithStatus(w, http.StatusForbidden, registrationDisabledResponse{
+			response: response{Code: 1, Data: nil, Msg: message},
+			Success:  false,
+			Message:  message,
+		})
+		return
+	}
+
 	var request registerRequest
 	_ = json.NewDecoder(r.Body).Decode(&request)
 	session, err := service.Register(request.Username, request.Password)
@@ -48,7 +71,22 @@ func Register(w http.ResponseWriter, r *http.Request) {
 func Login(w http.ResponseWriter, r *http.Request) {
 	var request loginRequest
 	_ = json.NewDecoder(r.Body).Decode(&request)
-	session, err := service.Login(request.Username, request.Password)
+	session, err := loginSession(request)
+	if err != nil {
+		FailError(w, err)
+		return
+	}
+	OK(w, session)
+}
+
+// Adopt 用父窗口传入的 new-api accessToken 换取本项目 session，仅 AUTH_MODE=embed 可用。
+func Adopt(w http.ResponseWriter, r *http.Request) {
+	var request adoptRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		Fail(w, "请求参数无效")
+		return
+	}
+	session, err := service.AdoptNewAPISession(request.AccessToken)
 	if err != nil {
 		FailError(w, err)
 		return
@@ -77,7 +115,7 @@ func LinuxDoCallback(w http.ResponseWriter, r *http.Request) {
 func AdminLogin(w http.ResponseWriter, r *http.Request) {
 	var request loginRequest
 	_ = json.NewDecoder(r.Body).Decode(&request)
-	session, err := service.Login(request.Username, request.Password)
+	session, err := loginSession(request)
 	if err != nil {
 		FailError(w, err)
 		return
@@ -87,6 +125,14 @@ func AdminLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	OK(w, session)
+}
+
+// loginSession newapi / embed 模式交由上游 new-api 校验，local 模式沿用本地密码。
+func loginSession(request loginRequest) (model.AuthSession, error) {
+	if config.UsesUpstreamAuth() {
+		return service.LoginWithNewAPI(request.Username, request.Password)
+	}
+	return service.Login(request.Username, request.Password)
 }
 
 func CurrentUser(w http.ResponseWriter, r *http.Request) {

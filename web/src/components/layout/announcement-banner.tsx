@@ -4,15 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { Carousel, type GetRef } from "antd";
 import { Megaphone, X } from "lucide-react";
 
-const ANNOUNCEMENTS = [
-    <><Megaphone />TokenDance X 百亿 Token 补贴，一键登录即可接入，SD 2 Mini 低至 0.09元/秒 <a href="https://tokendance.space/" target="_blank" rel="noopener" className="underline!">查看详情</a></>,
-    <><Megaphone />无限画布现已支持 RunningHub X ComfyUI 工作流</>,
-    <><Megaphone />微信交流群现已开放 <a href="https://qr.tdeh.uk/ai" target="_blank" rel="noopener" className="underline!">扫码加入</a></>,
-    <><Megaphone />选生图、视频 API 前，先用 <a href="https://mozhenzhen.com/go/infinite-canvas" target="_blank" rel="noopener" className="underline!">模真真</a> 免费查真假、比价格</>,
-];
+import { useConfigStore } from "@/stores/use-config-store";
+
 const DISMISSED_KEY = "infinite-canvas:announcement-dismissed";
+const EMPTY_ANNOUNCEMENTS: Array<{ text: string; linkText?: string; linkUrl?: string }> = [];
 
 export function AnnouncementBanner() {
+    // 选择器必须返回稳定引用：`?? []` 每次都会新建数组，
+    // zustand 会认为状态一直在变，导致整页无限重渲染。
+    const announcements = useConfigStore(
+        (state) => state.publicSettings?.announcements ?? EMPTY_ANNOUNCEMENTS,
+    );
     const [visible, setVisible] = useState(false);
     const [slide, setSlide] = useState({ index: 0, direction: "right" });
     const [paused, setPaused] = useState(false);
@@ -26,7 +28,7 @@ export function AnnouncementBanner() {
         }
     }, []);
 
-    if (!visible || !ANNOUNCEMENTS.length) return null;
+    if (!visible || announcements.length === 0) return null;
 
     return (
         <section
@@ -39,7 +41,7 @@ export function AnnouncementBanner() {
         >
             <Carousel
                 ref={carouselRef}
-                autoplay={ANNOUNCEMENTS.length > 1 && !paused}
+                autoplay={announcements.length > 1 && !paused}
                 autoplaySpeed={5000}
                 effect="fade"
                 speed={0}
@@ -48,17 +50,28 @@ export function AnnouncementBanner() {
                 dots={false}
                 rootClassName="isolate"
             >
-                {ANNOUNCEMENTS.map((content, index) => (
+                {announcements.map((item, index) => (
                     <div key={index}>
                         <div className={`flex min-h-12 items-center justify-center gap-2 px-12 py-2 text-center text-sm duration-300 in-[.slick-active]:animate-in in-[.slick-active]:fade-in sm:text-base ${slide.direction === "left" ? "in-[.slick-active]:slide-in-from-left-2" : "in-[.slick-active]:slide-in-from-right-2"}`}>
-                            <span className="min-w-0 break-words font-medium leading-[1.6] [&_a]:whitespace-nowrap [&_svg]:mr-2 [&_svg]:inline-block [&_svg]:size-[18px] [&_svg]:align-middle [&_svg]:-translate-y-[2.5px]">{content}</span>
+                            <span className="min-w-0 break-words font-medium leading-[1.6] [&_a]:whitespace-nowrap [&_svg]:mr-2 [&_svg]:inline-block [&_svg]:size-[18px] [&_svg]:align-middle [&_svg]:-translate-y-[2.5px]">
+                                <Megaphone />
+                                {item.text}
+                                {item.linkText && item.linkUrl ? (
+                                    <>
+                                        {" "}
+                                        <a href={item.linkUrl} target="_blank" rel="noopener" className="underline!">
+                                            {item.linkText}
+                                        </a>
+                                    </>
+                                ) : null}
+                            </span>
                         </div>
                     </div>
                 ))}
             </Carousel>
-            {ANNOUNCEMENTS.length > 1 && (
+            {announcements.length > 1 && (
                 <div aria-label="选择公告" className="group/indicators absolute bottom-px left-1/2 flex max-w-40 -translate-x-1/2">
-                    {ANNOUNCEMENTS.map((_, index) => (
+                    {announcements.map((_, index) => (
                         <button
                             key={index}
                             type="button"

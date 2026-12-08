@@ -98,7 +98,7 @@ export async function analyzeCanvasVideo(input: VideoAnalysisInput): Promise<Can
                     signal.throwIfAborted();
                     const rangeEnd = ranges[rangeIndex].endMs;
                     const until = Math.min(rangeEnd, cursor + (original ? 250 : 4_000));
-                    const batch = await requestVideoAnalysis<VideoAnalysisFrames>(token, path + "/frames", {
+                    const batch: { data: VideoAnalysisFrames; status: number; message: string } = await requestVideoAnalysis<VideoAnalysisFrames>(token, path + "/frames", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ startMs: cursor, endMs: until, original, detailed, previousFrameUs }),

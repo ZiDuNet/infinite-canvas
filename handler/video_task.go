@@ -101,6 +101,18 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 	if serveParameterTranslationVideo(w, r, body, channel, user, credits, startedAt) {
 		return
 	}
+	// LeeFun 只收 JSON：把画布默认发出的 multipart 表单先转成 JSON，
+	// 文件上传到对象存储换成 URL。其余渠道保持原样。
+	if isLeeFunVideoChannel(channel) {
+		convertedBody, convertedType, convertErr := convertLeeFunMultipartVideo(taskContext, body, contentType)
+		if convertErr != nil {
+			log.Printf("AI video leefun multipart convert failed: model=%s err=%v", modelName, convertErr)
+			Fail(w, convertErr.Error())
+			return
+		}
+		body, contentType = convertedBody, convertedType
+	}
+
 	upstreamPath := resolveAIProxyPath(channel, modelName, "/videos")
 	if service.IsTokenDanceChannel(channel) {
 		prepared, _, prepareErr := prepareAIProtocolRequest(aiProtocolRequest{
@@ -119,6 +131,16 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		Fail(w, "AI 接口请求失败")
 		return
+	}
+
+	// LeeFun 视频接口只接受可公网访问的 URL，这里把内联 data URL 换成上传后的地址。
+	if isLeeFunVideoChannel(channel) {
+		body, err = normalizeLeeFunInlineMedia(taskContext, body, contentType)
+		if err != nil {
+			log.Printf("AI video leefun media normalize failed: model=%s err=%v", modelName, err)
+			Fail(w, err.Error())
+			return
+		}
 	}
 	request, err := http.NewRequestWithContext(taskContext, http.MethodPost, service.BuildModelChannelURL(channel, upstreamPath), bytes.NewReader(body))
 	if err != nil {

@@ -22,11 +22,13 @@ description: 当前后端主要数据表与字段说明
 当前启动时执行 `AutoMigrate`，自动维护以下表：
 
 - `users`
+- `user_upstream_tokens`
 - `credit_logs`
 - `prompts`
 - `agent_skills`
 - `agent_skill_files`
 - `assets`
+- `banners`
 - `settings`
 - `video_tasks`
 - `video_generation_logs`
@@ -57,11 +59,24 @@ description: 当前后端主要数据表与字段说明
 | `credits` | decimal(20,2) | 算力点余额 |
 | `github_id` | string | GitHub 用户 ID |
 | `linux_do_id` | string | Linux.do 用户 ID |
+| `external_id` | string | 上游 new-api 用户 ID，用于 `AUTH_MODE=newapi` / `embed` 的身份映射 |
 | `wechat_id` | string | 微信用户 ID |
 | `status` | string | 用户状态：`active`、`ban` |
 | `last_login_at` | string | 最近登录时间 |
 | `extra` | json | 扩展信息，第三方资料按平台命名空间保存，如 `linuxDo` |
 | `created_at` | string | 创建时间 |
+| `updated_at` | string | 更新时间 |
+
+### user_upstream_tokens
+
+上游 new-api 凭据表。`AUTH_MODE=newapi` 登录、`AUTH_MODE=embed` adopt 成功后，把上游 `access_token` 按本地用户保存，供 `/api/newapi/*` 代理路由调用上游接口。独立建表而不是挂在 `users` 上，避免访问令牌随用户对象出现在管理后台等序列化响应里；`local` 模式不写入该表。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `user_id` | string | 主键，对应 `users.id` |
+| `access_token` | text | 上游 new-api 的 access_token |
+| `expires_at` | string | 上游下发的过期时间，为空表示上游未下发 |
+| `obtained_at` | string | 最近一次登录换取上游凭据的时间 |
 | `updated_at` | string | 更新时间 |
 
 ### user_configs
@@ -173,6 +188,24 @@ S3/R2 与 WebDAV 共用的媒体文件索引表，不保存画布、素材列表
 | `url` | string | 图片、视频等媒体地址 |
 | `created_at` | string | 创建时间 |
 | `updated_at` | string | 更新时间 |
+
+### banners
+
+首页轮播图表。后台整批替换，前台只读取启用项。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | string | 主键 |
+| `image_url` | text | 轮播图地址 |
+| `title` | string | 标题，前台同时作为无障碍描述 |
+| `subtitle` | string | 副标题 |
+| `link` | string | 点击跳转地址，可为空 |
+| `sort` | int | 排序值，随整批替换按传入顺序从 0 重排 |
+| `enabled` | bool | 是否在首页展示 |
+| `created_at` | string | 创建时间 |
+| `updated_at` | string | 更新时间 |
+
+接口：`GET /api/banners`（公开，仅 `enabled = true`，按 `sort` 升序）、`GET /api/admin/banners`（管理员，全部）、`PUT /api/admin/banners`（管理员，请求体 `{ items: [...] }`，整批替换并重排 `sort`）。
 
 ### video_tasks
 

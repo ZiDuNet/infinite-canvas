@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { directAIProviderForProtocol, isWorkflowProtocol, miniMaxImageModels, type DirectAIProvider, type ModelChannelProtocol } from "@/lib/model-channel";
+import { defaultModelChannelProtocol, directAIProviderForProtocol, isWorkflowProtocol, miniMaxImageModels, modelChannelDefaultBaseUrls, type DirectAIProvider, type ModelChannelProtocol } from "@/lib/model-channel";
 import type { WorkflowRef, WorkflowSummary } from "@/lib/workflow-channel";
 import { apiGet } from "@/services/api/request";
 import type { AdminPublicSettings } from "@/services/api/admin";
@@ -117,7 +117,7 @@ export type ModelCapabilities = Partial<Record<string, ModelCapability>>;
 
 export const defaultConfig: AiConfig = {
     channelMode: "local",
-    baseUrl: "https://api.openai.com",
+    baseUrl: modelChannelDefaultBaseUrls.leefun,
     apiKey: "",
     model: "gpt-image-2",
     imageModel: "gpt-image-2",
@@ -561,7 +561,7 @@ export function normalizeLocalChannels(config: Partial<AiConfig>): LocalModelCha
         } : {}),
     }));
     if (!normalized.length) {
-        normalized.push({ id: "local-default", protocol: "openai", name: "本地直连", baseUrl: config.baseUrl || defaultConfig.baseUrl, apiKey: config.apiKey || "", models: Array.isArray(config.models) ? config.models.filter(Boolean) : [] });
+        normalized.push({ id: "local-default", protocol: defaultModelChannelProtocol, name: "LeeFun 中转", baseUrl: config.baseUrl || defaultConfig.baseUrl, apiKey: config.apiKey || "", models: Array.isArray(config.models) ? config.models.filter(Boolean) : [] });
     }
     return normalized;
 }
