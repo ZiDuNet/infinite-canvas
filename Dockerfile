@@ -1,6 +1,10 @@
 # 编译独立 ComfyUI Bridge 下载产物。
 FROM golang:1.25-alpine AS bridge-build
 
+# 国内构建默认走 goproxy.cn，海外机器可覆盖为 --build-arg GOPROXY=...
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
+
 WORKDIR /app/canvas-agent/native/comfy-bridge
 COPY canvas-agent/native/comfy-bridge ./
 RUN mkdir -p /bridge && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o /bridge/InfiniteCanvas-ComfyBridge.exe . \
@@ -12,7 +16,7 @@ FROM oven/bun:1.3.14 AS web-build
 
 WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --cache-dir=/root/.bun/install/cache
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --cache-dir=/root/.bun/install/cache --registry https://registry.npmmirror.com
 COPY VERSION /app/VERSION
 COPY CHANGELOG.md /app/CHANGELOG.md
 COPY web ./
@@ -23,6 +27,9 @@ RUN bun run build
 
 # 构建 Go 后端入口。
 FROM golang:1.25-alpine AS api-build
+
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
 
 WORKDIR /app
 COPY go.mod go.sum ./
@@ -39,7 +46,8 @@ RUN go build -o /server .
 FROM --platform=$BUILDPLATFORM alpine:3.22 AS video-ffmpeg-download
 
 ARG TARGETARCH
-RUN apk add --no-cache curl ca-certificates
+RUN sed -i 's|dl-cdn.alpinelinux.org|mirrors.aliyun.com|g' /etc/apk/repositories \
+    && apk add --no-cache curl ca-certificates
 COPY service/canvas_ffmpeg_assets.txt /tmp/ffmpeg-assets.txt
 RUN set -- $(awk -v target="linux/$TARGETARCH" '$1 == target { print $2, $3, $4; exit }' /tmp/ffmpeg-assets.txt) \
     && test "$#" -eq 3 \
@@ -66,7 +74,15 @@ ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 ENV PROMPT_DATA_DIR=/app/data/prompts
 ENV CANVAS_VIDEO_FFMPEG_PATH=/usr/local/bin/ffmpeg
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+# Debian 12 用 debian.sources；老镜像可能只有 sources.list，两处都试一遍。
+RUN set -eux; \
+    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i 's|deb.debian.org|mirrors.aliyun.com|g; s|security.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    if [ -f /etc/apt/sources.list ]; then \
+        sed -i 's|deb.debian.org|mirrors.aliyun.com|g; s|security.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list; \
+    fi; \
+    apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /app/data/prompts
 
 EXPOSE 3000
