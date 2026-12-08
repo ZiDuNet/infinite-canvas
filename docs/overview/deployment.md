@@ -70,11 +70,20 @@ location / {
 ```
 
 
-此时用户访问画布会看到登录页，用主站账号密码登录。同样有「还没有账号？去主站注册」的指引，地址可用环境变量覆盖：
+此时用户访问画布会看到登录页，用主站账号密码登录。同样有「还没有账号？去主站注册」的指引，地址用环境变量配置：
 
 ```bash
-NEXT_PUBLIC_SIGNUP_URL=https://你的域名/sign-up
+SIGNUP_URL=https://你的域名/sign-up
 ```
+
+**注意这两个地址是独立的，不要混用**：
+
+| 变量 | 由谁访问 | 典型值 |
+| --- | --- | --- |
+| `NEW_API_BASE_URL` | **服务端**：画布后端调 new-api 的接口 | `http://new-api:3000`（容器网络内） |
+| `SIGNUP_URL` | **浏览器**：用户点击「去主站注册」跳转 | `https://aiapi.leefun.top/sign-up`（公网域名） |
+
+Docker 同网络部署时两者通常**不一样**：后端走容器名更快也更稳，浏览器只能用公网地址。`SIGNUP_URL` 不会从 `NEW_API_BASE_URL` 推导，必须单独配置。
 
 ### 允许主站以外的来源调用
 
@@ -184,7 +193,7 @@ postMessage({ type: 'newapi:ready' })
 | `JWT_EXPIRE_HOURS` | `168` | 本地会话有效期 |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `infinite-canvas` | `local` 模式的初始管理员 |
 | `API_BASE_URL` | `http://127.0.0.1:8080` | Next 代理目标 |
-| `NEXT_PUBLIC_SIGNUP_URL` | 上游 `/sign-up` | 登录页注册指引地址 |
+| `SIGNUP_URL` | `https://aiapi.leefun.top/sign-up` | 登录页注册指引地址，运行时生效 |
 
 ---
 

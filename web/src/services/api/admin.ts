@@ -246,6 +246,7 @@ export type AdminPublicSettings = {
     auth: {
         allowRegister: boolean;
         mode?: AuthMode;
+        signupUrl?: string;
         linuxDo: {
             enabled: boolean;
         };

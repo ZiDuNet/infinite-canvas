@@ -20,6 +20,8 @@ type Config struct {
 	JWTExpireHours      int    `env:"JWT_EXPIRE_HOURS" envDefault:"168"`
 	AuthMode            string `env:"AUTH_MODE" envDefault:"local"`
 	NewAPIBaseURL       string `env:"NEW_API_BASE_URL" envDefault:"https://aiapi2.leefun.top"`
+	// 登录页「去主站注册」的跳转地址，随公开设置下发，改完重启即生效。
+	SignupURL string `env:"SIGNUP_URL" envDefault:"https://aiapi.leefun.top/sign-up"`
 	StorageDriver       string `env:"STORAGE_DRIVER" envDefault:"sqlite"`
 	DatabaseDSN         string `env:"DATABASE_DSN" envDefault:"data/infinite-canvas.db"`
 	LinuxDoAuthorizeURL string `env:"LINUX_DO_AUTHORIZE_URL" envDefault:"https://connect.linux.do/oauth2/authorize"`

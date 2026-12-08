@@ -162,6 +162,8 @@ type PublicAuthSetting struct {
 	AllowRegister *bool                    `json:"allowRegister"`
 	LinuxDo       PublicLinuxDoAuthSetting `json:"linuxDo"`
 	Mode          string                   `json:"mode"`
+	// SignupURL 是登录页的注册指引地址，由部署方在环境变量里配置。
+	SignupURL string `json:"signupUrl"`
 }
 
 type PublicLinuxDoAuthSetting struct {

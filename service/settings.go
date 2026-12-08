@@ -27,6 +27,7 @@ func PublicSettings() (model.PublicSetting, error) {
 	settings, err := repository.GetSettings()
 	settings = normalizeSettings(settings)
 	settings.Public.Auth.Mode = config.Cfg.AuthMode
+	settings.Public.Auth.SignupURL = config.Cfg.SignupURL
 	// /api/settings 也要带上对象存储状态，否则前端拿到的 storage 永远是零值，
 	// 判断「能不能同步到云端」时会得出错误结论。
 	if storageConfig, storageErr := PublicStorageConfig(); storageErr == nil {

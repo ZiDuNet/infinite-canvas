@@ -9,8 +9,10 @@ import { fetchCurrentUser } from "@/services/api/auth";
 import { useConfigStore } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 
-// 账号注册统一在 new-api 完成，这里只做指引。部署时可用环境变量覆盖。
-const SIGNUP_URL = process.env.NEXT_PUBLIC_SIGNUP_URL || "https://aiapi2.leefun.top/sign-up";
+// 账号注册统一在 new-api 完成，这里只做指引。
+// 优先用后端下发的 SIGNUP_URL（改 env 重启即生效），其次构建期变量，最后默认值。
+const SIGNUP_URL_FALLBACK =
+    process.env.NEXT_PUBLIC_SIGNUP_URL || "https://aiapi.leefun.top/sign-up";
 
 type LoginFormValues = {
     username: string;
@@ -46,6 +48,9 @@ function LoginContent() {
     const isLoading = useUserStore((state) => state.isLoading);
     const linuxDoEnabled = useConfigStore((state) => state.publicSettings?.auth?.linuxDo?.enabled === true);
     const authMode = useConfigStore((state) => state.publicSettings?.auth?.mode ?? "local");
+    const signupUrl =
+        useConfigStore((state) => state.publicSettings?.auth?.signupUrl) ||
+        SIGNUP_URL_FALLBACK;
     // 嵌在宿主页面里说明已经登录过了，不用再引导注册。
     const [embedded, setEmbedded] = useState(false);
     useEffect(() => {
@@ -112,7 +117,7 @@ function LoginContent() {
                         <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
                             还没有账号？
                             <a
-                                href={SIGNUP_URL}
+                                href={signupUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-sky-600 hover:underline dark:text-sky-400"
