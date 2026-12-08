@@ -81,19 +81,21 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
         return () => window.removeEventListener("message", onTheme);
     }, [setTheme]);
 
-    // 兜底校验：父窗口没发 newapi:logout 时（比如直接关标签页），
-    // 刷新后靠上游凭据探活，失效就清掉本地会话，避免"主站已退出、画布还在登录"。
+    // 上游探活：只用来标记「调用 AI 接口需要重新授权」，不清理画布会话。
+    //
+    // 画布自己的 JWT 有效期 7 天，上游 access token 只有 15 分钟且跨域无法刷新
+    // （refresh token 只存在 new-api 的 cookie 里）。两者绑死会让用户每 15 分钟
+    // 被踢回登录页，本地画布、素材库这些不依赖上游的功能也跟着不可用。
     useEffect(() => {
         if (!upstreamAuthEnabled || !token) return;
-        // 嵌在 iframe 里时不主动探活：宿主可能还没把 accessToken 投递过来，
-        // 这时探活必然 401，清掉会话会让画布闪一下登录页。iframe 场景依赖
-        // 宿主的 newapi:logout 消息，探活只用于直接访问。
+        // 嵌在 iframe 里时不主动探活：宿主可能还没投递 accessToken，
+        // 这时探活必然 401，没有诊断价值；iframe 依赖宿主的 newapi:logout。
         if (window.parent !== window) return;
         let active = true;
         void validateUpstreamSession().then((valid) => {
             if (!active || valid) return;
-            clearSession();
-            router.replace("/login");
+            // 后端已经顺手清掉上游凭据，这里只需让下次 AI 请求走重新授权流程。
+            console.info("[newapi] 上游会话已过期，画布本地会话保留");
         });
         return () => {
             active = false;
