@@ -6,6 +6,7 @@
 - [功能介绍](overview/features.md)
 - [Docker 部署](overview/docker.md)
 - [部署与鉴权模式](overview/deployment.md)
+- [Fork 变更与上游合并](fork-changes.md)
 - [第三方 GitHub 提示词仓库](overview/third-party-prompt-repositories.md)
 
 ## 操作手册

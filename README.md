@@ -207,6 +207,7 @@ https://infinite-canvas-cpco.onrender.com?apiKey={key}&baseUrl={address}
 - [功能介绍](docs/overview/features.md)
 - [部署说明](docs/overview/docker.md)
 - [部署与鉴权模式](docs/overview/deployment.md)
+- [Fork 变更与上游合并](docs/fork-changes.md)
 - [画布节点操作手册](docs/canvas/canvas-node-manual.md)
 - [画布快捷键](docs/canvas/canvas-shortcuts.md)
 - [待办事项](docs/progress/todo.md)
