@@ -9,6 +9,7 @@ import { fetchUserConfig } from "@/services/api/user-config";
 import { replaceWorkflowChannels } from "@/services/workflow-channel-storage";
 import { STORAGE_SYNC_FAILED_EVENT, defaultUserStorageProvider, defaultUserWebDAVStorageProvider, saveUserStorageProvider, saveUserWebDAVStorageProvider } from "@/services/image-storage";
 import { defaultConfig, useConfigStore, type AiConfig } from "@/stores/use-config-store";
+import { initLocalforageStores } from "@/lib/indexeddb-init";
 import { validateUpstreamSession } from "@/lib/newapi-tokens";
 import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
@@ -48,6 +49,12 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     useEffect(() => {
         void loadPublicSettings();
     }, [loadPublicSettings]);
+
+    // 启动时把所有 localforage store 建齐，避免不同路由创建数量不同
+    // 导致「数据库无法从版本 N 降级」而让素材与同步功能整体失效。
+    useEffect(() => {
+        void initLocalforageStores();
+    }, []);
 
     useEffect(() => {
         if (!isLoginPage) void hydrateUser();
