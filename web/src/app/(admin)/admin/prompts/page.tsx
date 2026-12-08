@@ -269,9 +269,9 @@ export default function AdminPromptsPage() {
                                 </Space>
                             </Flex>
                         </Flex>
-                        {detailPrompt.preview ? (
+                        {stripMarkdownImages(detailPrompt.preview) ? (
                             <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-                                {detailPrompt.preview}
+                                {stripMarkdownImages(detailPrompt.preview)}
                             </Typography.Paragraph>
                         ) : null}
                         <Input.TextArea value={detailPrompt.prompt} rows={8} readOnly />
@@ -364,4 +364,9 @@ export default function AdminPromptsPage() {
             </Modal>
         </main>
     );
+}
+
+/** 历史数据里 preview 可能带 ![](url)，后台弹窗不渲染 markdown，先剥掉。 */
+function stripMarkdownImages(value?: string) {
+    return (value || "").replace(/!\[[^\]]*]\([^)]+\)/g, "").trim();
 }

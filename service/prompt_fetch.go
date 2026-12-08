@@ -563,18 +563,13 @@ func davidWuGptImage2Tags(item davidWuGptImage2Prompt) []string {
 	return tags
 }
 
+// davidWuGptImage2Preview 只保留补充说明。
+//
+// 英文标题已经有 Title 字段，图片已经有 CoverURL，
+// 拼进来会让详情弹窗出现重复标题和一串裸 URL。
 func davidWuGptImage2Preview(item davidWuGptImage2Prompt, image string) string {
-	lines := []string{}
-	if item.TitleEN != "" {
-		lines = append(lines, item.TitleEN)
-	}
-	if item.Note != "" {
-		lines = append(lines, item.Note)
-	}
-	if image != "" {
-		lines = append(lines, "![]("+image+")")
-	}
-	return strings.Join(lines, "\n\n")
+	_ = image
+	return strings.TrimSpace(item.Note)
 }
 
 func splitTags(value string, pattern string) []string {
@@ -587,14 +582,13 @@ func splitTags(value string, pattern string) []string {
 	return tags
 }
 
+// markdownPreview 保留函数签名但不再输出图片语法。
+//
+// 图片已经放在 Prompt.CoverURL 里，前端两个详情弹窗都不渲染 markdown，
+// 塞 ![]() 只会让用户看到一串裸 URL。
 func markdownPreview(images []string) string {
-	lines := []string{}
-	for _, image := range images {
-		if image != "" {
-			lines = append(lines, "![]("+image+")")
-		}
-	}
-	return strings.Join(lines, "\n\n")
+	_ = images
+	return ""
 }
 
 func extractMarkdownImages(baseURL string, block string) []string {
