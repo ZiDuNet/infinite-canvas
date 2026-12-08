@@ -27,7 +27,11 @@ func PublicSettings() (model.PublicSetting, error) {
 	settings, err := repository.GetSettings()
 	settings = normalizeSettings(settings)
 	settings.Public.Auth.Mode = config.Cfg.AuthMode
-	settings.Public.Auth.SignupURL = config.Cfg.SignupURL
+	// local 模式在本项目内注册，不引导去主站，因此不下发注册地址。
+	settings.Public.Auth.SignupURL = ""
+	if config.Cfg.AuthMode != config.AuthModeLocal {
+		settings.Public.Auth.SignupURL = config.Cfg.SignupURL
+	}
 	// /api/settings 也要带上对象存储状态，否则前端拿到的 storage 永远是零值，
 	// 判断「能不能同步到云端」时会得出错误结论。
 	if storageConfig, storageErr := PublicStorageConfig(); storageErr == nil {
