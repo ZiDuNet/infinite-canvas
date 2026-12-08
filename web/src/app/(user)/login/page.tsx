@@ -89,11 +89,12 @@ function LoginContent() {
                 return;
             }
             const action = mode === "register" ? register : login;
-            const user = await action({ username: values.username, password: values.password });
+            await action({ username: values.username, password: values.password });
             message.success(mode === "register" ? "注册成功" : "登录成功");
-            router.replace(redirect);
+            // 只跳一次：优先回到来源页面，没有来源才回首页。
+            // 原来这里对非管理员又 replace 了 "/"，把来源页覆盖掉了。
+            router.replace(redirect || "/");
             router.refresh();
-            if (user.role !== "admin") router.replace("/");
         } catch (error) {
             message.error(error instanceof Error ? error.message : "登录失败");
         }
