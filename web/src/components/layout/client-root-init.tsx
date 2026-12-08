@@ -34,8 +34,6 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const isLoginPage = pathname === "/login" || pathname === "/admin/login";
     const isTokenDanceCallback = pathname === "/tokendance/callback";
-    // 宿主登出时记下原路径，随后投递会话时跳回去，避免停在首页。
-    const returnPathRef = useRef<string | null>(null);
     const adminRemoteTokenRef = useRef("");
     const accountSessionRef = useRef({ token, userId: user?.id || "" });
 
@@ -119,9 +117,10 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
                 clearSession();
                 if (!hadSession) return;
 
+                // 目标页统一编码进 redirect，后面不管谁把会话补回来都读它。
                 const current = `${window.location.pathname}${window.location.search}`;
-                if (current && !current.startsWith("/login")) returnPathRef.current = current;
-                router.replace(current && current !== "/" ? `/login?redirect=${encodeURIComponent(current)}` : "/login");
+                const target = current && !current.startsWith("/login") ? current : "";
+                router.replace(target && target !== "/" ? `/login?redirect=${encodeURIComponent(target)}` : "/login");
                 return;
             }
             if (data?.type !== "newapi:session") return;
@@ -139,13 +138,14 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
             if (!accessToken) return;
             void adopt(accessToken)
                 .then(() => {
-                    // 宿主投递会话时往往刚从 /login 被踢过来，
-                    // 这里回原页面，而不是无条件跳首页。
-                    const back = returnPathRef.current;
-                    returnPathRef.current = null;
-                    if (isLoginPage || window.location.pathname === "/login") {
-                        router.replace(back || "/");
+                    // 只在停留在登录页时才需要跳走；已经在目标页就什么都不做。
+                    // 目标页取自 URL 的 redirect，与手动登录共用同一套规则。
+                    if (window.location.pathname !== "/login") {
+                        router.refresh();
+                        return;
                     }
+                    const back = readRedirectTarget(window.location.search);
+                    router.replace(back || "/");
                     router.refresh();
                 })
                 .catch(() => message.error("外部登录失败，请重试或联系管理员"));
@@ -252,4 +252,14 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     }, [message, openConfigDialog, publicSettings, updateConfig]);
 
     return <>{children}</>;
+}
+
+// readRedirectTarget 从查询串里取出站内回跳目标，和登录页用的是同一套规则。
+function readRedirectTarget(search: string): string {
+    const value = new URLSearchParams(search).get("redirect") ?? "";
+    const cleaned = value.replace(/[\t\n\r]/g, "");
+    if (!cleaned.startsWith("/") || cleaned.startsWith("//") || cleaned.startsWith("/\\")) {
+        return "";
+    }
+    return cleaned;
 }
