@@ -185,7 +185,10 @@ func AdminMeasureStorageProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := service.MeasureAdminStorageProvider(request.Index, request.Provider)
 	if err != nil {
-		FailError(w, err)
+		// 管理员正在排查存储配置，这里必须给出具体原因
+		// （SignatureDoesNotMatch / NoSuchBucket / 连接超时等），
+		// 统一折叠成「操作失败」会让配置问题无从下手。
+		Fail(w, err.Error())
 		return
 	}
 	OK(w, result)
