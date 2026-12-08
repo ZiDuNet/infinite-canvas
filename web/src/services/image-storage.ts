@@ -7,7 +7,7 @@ import { nanoid } from "nanoid";
 import { createImageThumbnail } from "@/lib/image-thumbnail";
 import { detectedImageMime, imageMime, readImageMeta } from "@/lib/image-utils";
 import { deleteAnonymousStorageFile, uploadAnonymousStorageFile } from "@/services/anonymous-storage";
-import { apiGet, withBasePath } from "@/services/api/request";
+import { apiGet } from "@/services/api/request";
 import { comfyOutputStorageKey } from "@/services/api/workflow-generation";
 import { useUserStore } from "@/stores/use-user-store";
 
@@ -431,7 +431,7 @@ export async function uploadRemoteImageToServer(url: string, basename: string, r
     const formData = new FormData();
     formData.append("file", blob, blob.name);
     if (userProvider) formData.append("provider", JSON.stringify(toProviderPayload(userProvider)));
-    const uploadResponse = await fetch(withBasePath("/api/v1/files"), { method: "POST", headers: { Authorization: "Bearer " + token }, body: formData });
+    const uploadResponse = await fetch("/api/v1/files", { method: "POST", headers: { Authorization: "Bearer " + token }, body: formData });
     const payload = (await uploadResponse.json().catch(() => null)) as { code?: number; msg?: string; data?: UploadedImage } | null;
     if (!uploadResponse.ok || payload?.code !== 0 || !payload.data) throw new Error(payload?.msg || "服务端图片上传失败");
     const meta = await readImageMeta(payload.data.url);
@@ -520,7 +520,7 @@ async function maybeUploadImageToServer(blob: Blob, tokenOverride?: string): Pro
     const formData = new FormData();
     formData.append("file", blob, `image-${nanoid()}.${imageExtension(blob.type)}`);
     if (userProvider) formData.append("provider", JSON.stringify(toProviderPayload(userProvider)));
-    const response = await fetch(withBasePath("/api/v1/files"), { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: formData });
+    const response = await fetch("/api/v1/files", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: formData });
     const payload = (await response.json().catch(() => null)) as { code?: number; msg?: string; data?: UploadedImage } | null;
     if (!response.ok || payload?.code !== 0 || !payload.data) {
         if (!canUseGlobalProvider) return null;

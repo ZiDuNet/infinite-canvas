@@ -22,19 +22,6 @@ export function serializeApiParams(params?: ApiParams) {
     return queryParams;
 }
 
-/**
- * 部署在子路径（如 /canvas）时，Next 的 basePath 只会自动处理页面路由与静态资源，
- * `fetch`/axios 里的绝对路径不会带上它，这里统一补一次。
- */
-const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
-
-export function withBasePath(url: string) {
-    if (!BASE_PATH) return url;
-    if (!url.startsWith("/")) return url;
-    if (url === BASE_PATH || url.startsWith(BASE_PATH + "/")) return url;
-    return BASE_PATH + url;
-}
-
 export async function apiGet<T>(url: string, params?: ApiParams, token?: string) {
     return apiRequest<T>({
         url,
@@ -80,7 +67,7 @@ async function apiRequest<T>(config: { url: string; method: "GET" | "POST" | "PU
     let response;
     try {
         response = await axios.request<ApiResponse<T>>({
-            url: withBasePath(config.url),
+            url: config.url,
             method: config.method,
             params: config.params,
             paramsSerializer: { serialize: (params) => serializeApiParams(params as ApiParams).toString() },

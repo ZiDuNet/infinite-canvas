@@ -1,15 +1,58 @@
+# 单容器部署。
+#
+# 容器内结构：
+#   Next.js  :3000   ← 唯一对外端口，同时把 /api/* 代理给后端
+#   Go 后端  :8080   ← 只监听容器内部，不用映射
+#
+# 只暴露 3000。不要额外映射 8080，否则会把后端直接暴露到网络上。
 services:
   app:
-    image: ghcr.io/tigerowo/infinite-canvas:latest
     build:
       context: .
       dockerfile: Dockerfile
-    pull_policy: always
+    image: infinite-canvas:local
     container_name: infinite-canvas
+
+    # 所有运行期配置都在 .env 里，参考 .env.example
     env_file:
       - .env
+
     volumes:
+      # SQLite 数据库、上传文件、提示词数据都落在这里。
+      # 用绑定挂载而不是命名卷，方便直接备份和查看。
       - ./data:/app/data
+
     ports:
-      - "3000:3000"
+      # 只绑到本机，让 nginx 或上层反代对外提供服务。
+      # 如果画布直接对局域网开放，可以改成 "0.0.0.0:3000:3000"。
+      - "127.0.0.1:3000:3000"
+
     restart: unless-stopped
+
+    # 探活：命中 Go 后端的 /api/health。
+    # start_period 留 40 秒，首次启动要建表与初始化。
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+    # 生成视频时会有较大的内存峰值，按机器情况调整。
+    # 默认不限制，交给 Docker 全局配置。
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 4G
+
+# 如果 new-api 也跑在 compose 里，把它加到同一网络，
+# 然后在 .env 里用容器名访问：NEW_API_BASE_URL=http://new-api:3000
+#
+# networks:
+#   default:
+#     external: true
+#     name: newapi_default

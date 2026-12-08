@@ -1,5 +1,3 @@
-import { withBasePath } from "@/services/api/request";
-
 type StorageObjectPayload = {
     url: string;
     storageKey: string;
@@ -17,7 +15,7 @@ let anonymousSessionPromise: Promise<void> | null = null;
 
 function ensureAnonymousStorageSession() {
     if (!anonymousSessionPromise) {
-        anonymousSessionPromise = fetch(withBasePath("/api/anonymous/files/session"), { method: "POST", credentials: "same-origin" }).then((response) => {
+        anonymousSessionPromise = fetch("/api/anonymous/files/session", { method: "POST", credentials: "same-origin" }).then((response) => {
             if (!response.ok) throw new Error("匿名存储会话创建失败");
         }).catch((error) => {
             anonymousSessionPromise = null;
@@ -32,7 +30,7 @@ export async function uploadAnonymousStorageFile<T extends StorageObjectPayload>
     const formData = new FormData();
     formData.append("file", blob, filename);
     formData.append("provider", JSON.stringify(provider));
-    const response = await fetch(withBasePath("/api/anonymous/files"), { method: "POST", body: formData, credentials: "same-origin" });
+    const response = await fetch("/api/anonymous/files", { method: "POST", body: formData, credentials: "same-origin" });
     const payload = (await response.json().catch(() => null)) as ApiPayload<T> | null;
     if (!response.ok || payload?.code !== 0 || !payload.data) throw new Error(payload?.msg || "匿名存储上传失败");
     return payload.data;
@@ -41,7 +39,7 @@ export async function uploadAnonymousStorageFile<T extends StorageObjectPayload>
 export async function uploadAnonymousTemporaryFile(file: File) {
     const formData = new FormData();
     formData.append("file", file);
-    const response = await fetch(withBasePath("/api/anonymous/files/temporary"), { method: "POST", body: formData });
+    const response = await fetch("/api/anonymous/files/temporary", { method: "POST", body: formData });
     const payload = (await response.json().catch(() => null)) as ApiPayload<string> | null;
     if (!response.ok || payload?.code !== 0 || !payload.data) {
         throw new Error(payload?.msg || "匿名上传失败");

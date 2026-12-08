@@ -55,41 +55,6 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     // newapi 与 embed 共用同一套账号体系，两种模式都走这条链路；local 模式没有上游可比对，
     // 直接跳过，避免每次加载都白试一次被后端拒绝。
     const upstreamAuthEnabled = authMode === "newapi" || authMode === "embed";
-    // 同域子路径部署（画布挂在 new-api 的 /canvas 下）：
-    // 上游的 refresh cookie 会随请求自动发送，直接换会话即可，
-    // 既不需要父窗口投递 token，也不需要用户再输一次密码。
-    useEffect(() => {
-        if (!upstreamAuthEnabled) return;
-        if (!process.env.NEXT_PUBLIC_BASE_PATH) return;
-        if (token) return;
-
-        let active = true;
-        void (async () => {
-            try {
-                // 绝对路径：不带 basePath，指向 new-api 自己的刷新接口
-                const response = await fetch("/api/user/auth/refresh", {
-                    method: "POST",
-                    credentials: "include",
-                });
-                if (!response.ok) return;
-                const body = (await response.json()) as {
-                    success?: boolean;
-                    data?: { access_token?: string };
-                };
-                const accessToken = body?.data?.access_token;
-                if (!accessToken || !active) return;
-                await adopt(accessToken);
-                router.refresh();
-            } catch {
-                // 没有有效 cookie：停留在登录页，不打扰用户
-            }
-        })();
-
-        return () => {
-            active = false;
-        };
-    }, [upstreamAuthEnabled, token, adopt, router]);
-
     // 兜底校验：父窗口没发 newapi:logout 时（比如直接关标签页），
     // 刷新后靠上游凭据探活，失效就清掉本地会话，避免"主站已退出、画布还在登录"。
     useEffect(() => {

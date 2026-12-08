@@ -1,6 +1,6 @@
 ---
 title: 部署与鉴权模式
-description: 账号体系、子路径挂载、对象存储与嵌入配置
+description: 账号体系、Docker 部署、对象存储与嵌入配置
 ---
 
 # 部署与鉴权模式
@@ -9,8 +9,7 @@ description: 账号体系、子路径挂载、对象存储与嵌入配置
 
 | 形态 | 适用场景 | 用户感知 |
 | --- | --- | --- |
-| 独立部署 | 自建账号体系，直接从域名打开 | 输账号密码登录 |
-| 同域子路径 | 挂在主站域名下（如 `/canvas`） | 主站登录过就直接进 |
+| 独立部署 | 自建或复用 new-api 账号，从域名直接打开 | 输账号密码登录 |
 | 跨域嵌入 | 挂在第三方页面的 iframe 里 | 父页面自动登录 |
 
 ---
@@ -50,71 +49,7 @@ NEW_API_BASE_URL=https://aiapi2.leefun.top
 
 ---
 
-## 二、同域子路径部署（推荐）
-
-把画布挂在主站的 `/canvas` 下，两者同域，浏览器的 cookie 天然共享。
-
-### 构建
-
-`NEXT_PUBLIC_BASE_PATH` 是构建期变量，**build 与 start 必须传同一个值**，否则静态资源路径会错。
-
-```bash
-cd web
-NEXT_PUBLIC_BASE_PATH=/canvas bun run build
-cp -r .next/static .next/standalone/.next/static
-cp -r public .next/standalone/public
-```
-
-### 启动
-
-```bash
-NEXT_PUBLIC_BASE_PATH=/canvas \
-AUTH_MODE=newapi \
-NEW_API_BASE_URL=https://aiapi2.leefun.top \
-PORT=3100 \
-API_BASE_URL=http://127.0.0.1:8080 \
-node .next/standalone/server.js
-```
-
-`API_BASE_URL` 指向本项目的 Go 后端，Next 的 `/canvas/api/*` 会代理过去。
-
-### 反向代理
-
-```nginx
-location /canvas/ {
-    proxy_pass http://127.0.0.1:3100/canvas/;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_http_version 1.1;
-    proxy_buffering off;
-    proxy_read_timeout 600s;
-}
-
-# 主站自己的接口，注意不要被上面的 location 抢走
-location /api/ {
-    proxy_pass http://127.0.0.1:3001;
-}
-```
-
-`/canvas/` 与 `/api/` 是两个独立前缀：画布的接口在 `/canvas/api/*`，不会和主站的 `/api/*` 冲突。
-
-### 自动登录
-
-同域时画布启动会调一次上游的刷新接口：
-
-```
-POST /api/user/auth/refresh     credentials: include
-```
-
-cookie 由浏览器自动携带，成功则直接用返回的 access token 换取本项目会话。用户在主站登录过就不会看到画布登录页。
-
-这个请求走**绝对路径**（不带 `basePath`），指向主站而不是画布后端。
-
----
-
-## 三、独立域名部署
+## 二、独立部署（推荐）
 
 ```bash
 AUTH_MODE=newapi
@@ -134,7 +69,6 @@ location / {
 }
 ```
 
-**不要设置** `NEXT_PUBLIC_BASE_PATH`。
 
 此时用户访问画布会看到登录页，用主站账号密码登录。同样有「还没有账号？去主站注册」的指引，地址可用环境变量覆盖：
 
@@ -154,7 +88,7 @@ CORS_ALLOW_ORIGINS=https://canvas.example.com
 
 ---
 
-## 四、跨域嵌入
+## 三、跨域嵌入
 
 画布以 iframe 形式挂在第三方页面里。
 
@@ -202,7 +136,7 @@ postMessage({ type: 'newapi:ready' })
 
 ---
 
-## 五、对象存储
+## 四、对象存储
 
 图片、视频、音频的上传与生成产物都走同一套存储配置。
 
@@ -238,7 +172,7 @@ postMessage({ type: 'newapi:ready' })
 
 ---
 
-## 六、环境变量速查
+## 五、环境变量速查
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
@@ -250,12 +184,11 @@ postMessage({ type: 'newapi:ready' })
 | `JWT_EXPIRE_HOURS` | `168` | 本地会话有效期 |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `infinite-canvas` | `local` 模式的初始管理员 |
 | `API_BASE_URL` | `http://127.0.0.1:8080` | Next 代理目标 |
-| `NEXT_PUBLIC_BASE_PATH` | 空 | 子路径部署时填 `/canvas` |
 | `NEXT_PUBLIC_SIGNUP_URL` | 上游 `/sign-up` | 登录页注册指引地址 |
 
 ---
 
-## 七、上线检查清单
+## 六、上线检查清单
 
 - [ ] `JWT_SECRET` 改成随机值
 - [ ] `AUTH_MODE` 与运营方式一致
@@ -263,5 +196,4 @@ postMessage({ type: 'newapi:ready' })
 - [ ] 打开「全部素材云端同步」
 - [ ] 主站后台配好轮播图（不配则不显示）
 - [ ] 主站后台配好顶部公告（不配则不显示）
-- [ ] 子路径部署时确认 `NEXT_PUBLIC_BASE_PATH` 在 build 与 start 中一致
 - [ ] 跨域嵌入时确认宿主已订阅 `logout` 事件
