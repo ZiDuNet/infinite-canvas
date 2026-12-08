@@ -85,6 +85,10 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     // 刷新后靠上游凭据探活，失效就清掉本地会话，避免"主站已退出、画布还在登录"。
     useEffect(() => {
         if (!upstreamAuthEnabled || !token) return;
+        // 嵌在 iframe 里时不主动探活：宿主可能还没把 accessToken 投递过来，
+        // 这时探活必然 401，清掉会话会让画布闪一下登录页。iframe 场景依赖
+        // 宿主的 newapi:logout 消息，探活只用于直接访问。
+        if (window.parent !== window) return;
         let active = true;
         void validateUpstreamSession().then((valid) => {
             if (!active || valid) return;
