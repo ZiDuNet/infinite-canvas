@@ -147,6 +147,15 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			Fail(w, err.Error())
 			return
 		}
+	} else {
+		// 其余渠道多为 OpenAI 兼容实现，不认识画布自己的首尾帧字段。
+		normalizedBody, normalizedType, frameErr := normalizeCanvasFrameFields(body, contentType)
+		if frameErr != nil {
+			log.Printf("AI video frame normalize failed: model=%s err=%v", modelName, frameErr)
+			Fail(w, frameErr.Error())
+			return
+		}
+		body, contentType = normalizedBody, normalizedType
 	}
 	request, err := http.NewRequestWithContext(taskContext, http.MethodPost, service.BuildModelChannelURL(channel, upstreamPath), bytes.NewReader(body))
 	if err != nil {

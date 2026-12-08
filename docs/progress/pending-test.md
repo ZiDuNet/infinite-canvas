@@ -146,3 +146,14 @@ description: 当前版本已实现但仍需人工验证的变更项
 - 转存一条同步项，封面是否落到自己的 OSS 域名下，原同步项是否保持不变
 - 删除一条手动提示词，OSS 上的封面是否一并消失
 - 未配置对象存储时，后台封面字段是否只剩输入框
+
+## 非 LeeFun 渠道的首尾帧字段
+
+- 画布前端固定发 `first_frame_url` / `last_frame_url`，这是 LeeFun 的约定
+- OpenAI 兼容渠道只认 `input_reference`，透传会得到 `unexpected file field: first_frame_url`
+- 新增归一化：非 LeeFun 渠道下把首帧转成 `input_reference`（已有参考图时保留原值），尾帧丢弃
+- multipart 与 JSON 两种请求体都覆盖
+
+待人工验证
+- 走 new-api 之类的 OpenAI 兼容渠道发首帧，是否不再报 `unexpected file field`
+- `leefun-video` 渠道是否仍按 `first_frame` / `last_frame` 正常透传（不应被这段影响）
