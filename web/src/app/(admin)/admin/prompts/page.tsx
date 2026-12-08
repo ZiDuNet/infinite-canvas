@@ -2,7 +2,7 @@
 
 import { CopyOutlined, DeleteOutlined, EditOutlined, ExportOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, SyncOutlined } from "@ant-design/icons";
 import { ProTable, type ProColumns } from "@ant-design/pro-components";
-import { Button, Card, Col, Flex, Form, Image, Input, Modal, Row, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Button, Card, Col, Dropdown, Flex, Form, Image, Input, Modal, Row, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useState } from "react";
 
 import { useCopyText } from "@/hooks/use-copy-text";
@@ -192,9 +192,27 @@ export default function AdminPromptsPage() {
                         <Button key="batch-delete" danger icon={<DeleteOutlined />} disabled={!selectedPromptIds.length} onClick={() => setIsBatchDeleteOpen(true)}>
                             批量删除{selectedPromptIds.length ? ` ${selectedPromptIds.length}` : ""}
                         </Button>,
-                        <Button key="sync" icon={<SyncOutlined />} onClick={() => setIsSyncOpen(true)}>
-                            同步
-                        </Button>,
+                        <Dropdown
+                            key="sync"
+                            trigger={["click"]}
+                            menu={{
+                                items: [
+                                    ...categories
+                                        .filter((item) => item.remote)
+                                        .map((item) => ({
+                                            key: item.category,
+                                            label: item.name,
+                                            onClick: () => void syncCategory(item.category),
+                                        })),
+                                    { type: "divider" as const },
+                                    { key: "manage", label: "管理远程源…", onClick: () => setIsSyncOpen(true) },
+                                ],
+                            }}
+                        >
+                            <Button icon={<SyncOutlined />} loading={isSyncing}>
+                                同步
+                            </Button>
+                        </Dropdown>,
                         <Button key="sync-all" icon={<SyncOutlined />} loading={isSyncing} onClick={() => void syncAllCategories()}>
                             全部同步
                         </Button>,
