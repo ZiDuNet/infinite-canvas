@@ -34,6 +34,8 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const isLoginPage = pathname === "/login" || pathname === "/admin/login";
     const isTokenDanceCallback = pathname === "/tokendance/callback";
+    // 宿主登出时记下原路径，随后投递会话时跳回去，避免停在首页。
+    const returnPathRef = useRef<string | null>(null);
     const adminRemoteTokenRef = useRef("");
     const accountSessionRef = useRef({ token, userId: user?.id || "" });
 
@@ -111,8 +113,9 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
             // 父窗口退出登录时同步清理，否则主站已退出、画布仍保持登录态。
             if (data?.type === "newapi:logout") {
                 clearSession();
-                // 带上当前路径，登录后回到原页面而不是首页。
+                // 记下被登出前的路径，宿主随后投递 session 时用它跳回去。
                 const current = `${window.location.pathname}${window.location.search}`;
+                if (current && !current.startsWith("/login")) returnPathRef.current = current;
                 router.replace(current && current !== "/" ? `/login?redirect=${encodeURIComponent(current)}` : "/login");
                 return;
             }
@@ -131,7 +134,13 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
             if (!accessToken) return;
             void adopt(accessToken)
                 .then(() => {
-                    if (isLoginPage) router.replace("/");
+                    // 宿主投递会话时往往刚从 /login 被踢过来，
+                    // 这里回原页面，而不是无条件跳首页。
+                    const back = returnPathRef.current;
+                    returnPathRef.current = null;
+                    if (isLoginPage || window.location.pathname === "/login") {
+                        router.replace(back || "/");
+                    }
                     router.refresh();
                 })
                 .catch(() => message.error("外部登录失败，请重试或联系管理员"));
