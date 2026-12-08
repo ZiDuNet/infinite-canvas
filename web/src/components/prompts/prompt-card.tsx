@@ -30,7 +30,7 @@ export function PromptCard({
             styles={{ body: { padding: 0 } }}
             cover={
                 <button type="button" className="block w-full text-left" onClick={onOpen}>
-                    <img src={item.coverUrl} alt={item.title} className="aspect-[4/3] w-full object-cover" />
+                    <img src={item.coverUrl} alt={item.title} loading="lazy" decoding="async" width={320} height={240} className="aspect-[4/3] w-full bg-stone-100 object-cover dark:bg-stone-900" />
                 </button>
             }
         >

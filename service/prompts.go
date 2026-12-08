@@ -33,6 +33,8 @@ func SavePrompt(item model.Prompt) (model.Prompt, error) {
 	if item.ID == "" {
 		item.ID = newID(item.Category)
 		item.CreatedAt = now
+		// 后台新建的都是手动内容，排序靠前、删除时一并清 OSS。
+		item.Source = model.PromptSourceManual
 	}
 	item.UpdatedAt = now
 	category, ok := repository.PromptCategoryByCode(item.Category)

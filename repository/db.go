@@ -81,6 +81,8 @@ func DB() (*gorm.DB, error) {
 			&model.UserUpstreamToken{},
 			&model.CreditLog{},
 			&model.Prompt{},
+			&model.PromptIndustry{},
+			&model.PromptIndustryLink{},
 			&model.AgentSkill{},
 			&model.AgentSkillFile{},
 			&model.Asset{},
@@ -99,6 +101,14 @@ func DB() (*gorm.DB, error) {
 			&model.ComfyBridge{},
 			&model.ComfyBridgeRequest{},
 		)
+		if dbErr != nil {
+			return
+		}
+		// 老数据补来源标记：改造前同步进来的记录 source 为空，
+		// 不补的话会被当成非同步项，同步时既不清理也不覆盖。
+		dbErr = db.Model(&model.Prompt{}).
+			Where("source = ? OR source IS NULL", "").
+			Update("source", model.PromptSourceSync).Error
 	})
 	return db, dbErr
 }

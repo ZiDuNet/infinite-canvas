@@ -1,15 +1,18 @@
 "use client";
 
-import { CopyOutlined, DeleteOutlined, EditOutlined, ExportOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, SyncOutlined } from "@ant-design/icons";
+import { CopyOutlined, DeleteOutlined, EditOutlined, ExportOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, SyncOutlined, UploadOutlined } from "@ant-design/icons";
 import { ProTable, type ProColumns } from "@ant-design/pro-components";
-import { Button, Card, Col, Dropdown, Flex, Form, Image, Input, Modal, Row, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Button, Card, Col, Dropdown, Flex, Form, Image, Input, Modal, Row, Select, Space, Table, Tag, Tooltip, Typography, Upload, message } from "antd";
 import { useEffect, useState } from "react";
 
 import { useCopyText } from "@/hooks/use-copy-text";
+import { useUserStore } from "@/stores/use-user-store";
+import { useConfigStore } from "@/stores/use-config-store";
 import type { Prompt } from "@/services/api/prompts";
 import { useAdminPrompts } from "./use-admin-prompts";
 
 export default function AdminPromptsPage() {
+    const storageReady = useConfigStore((state) => state.publicSettings?.storage?.mode === "server_sqlite_s3");
     const {
         categories,
         prompts,
@@ -240,8 +243,8 @@ export default function AdminPromptsPage() {
                     <Form.Item name="category" label="分类">
                         <Select options={categories.map((item) => ({ label: item.name, value: item.category }))} />
                     </Form.Item>
-                    <Form.Item name="coverUrl" label="封面 URL">
-                        <Input />
+                    <Form.Item name="coverUrl" label="封面">
+                        <PromptCoverInput storageReady={storageReady} />
                     </Form.Item>
                     <Form.Item name="tagText" label="标签，用逗号分隔">
                         <Input />
@@ -369,4 +372,56 @@ export default function AdminPromptsPage() {
 /** 历史数据里 preview 可能带 ![](url)，后台弹窗不渲染 markdown，先剥掉。 */
 function stripMarkdownImages(value?: string) {
     return (value || "").replace(/!\[[^\]]*]\([^)]+\)/g, "").trim();
+}
+
+/**
+ * 封面输入：配好对象存储时提供上传按钮，否则退回纯链接输入。
+ *
+ * 与 antd Form.Item 配合使用，value/onChange 由表单注入。
+ */
+function PromptCoverInput({ value, onChange, storageReady }: { value?: string; onChange?: (value: string) => void; storageReady: boolean }) {
+    const [uploading, setUploading] = useState(false);
+
+    if (!storageReady) {
+        return <Input value={value} onChange={(event) => onChange?.(event.target.value)} placeholder="https://... 图片地址（未配置对象存储，只能填写链接）" />;
+    }
+
+    return (
+        <Flex gap={8}>
+            <Input value={value} onChange={(event) => onChange?.(event.target.value)} placeholder="上传图片，或直接粘贴地址" />
+            <Upload
+                accept="image/*"
+                showUploadList={false}
+                beforeUpload={async (file) => {
+                    setUploading(true);
+                    try {
+                        const token = useUserStore.getState().token;
+                        const body = new FormData();
+                        body.append("file", file);
+                        const response = await fetch("/api/v1/files", {
+                            method: "POST",
+                            headers: { Authorization: `Bearer ${token}` },
+                            body,
+                        });
+                        const payload = (await response.json()) as { code?: number; msg?: string; data?: { url?: string } };
+                        const url = payload?.data?.url;
+                        if (!response.ok || payload?.code !== 0 || !url) {
+                            throw new Error(payload?.msg || "上传失败");
+                        }
+                        onChange?.(url);
+                        message.success("已上传到对象存储");
+                    } catch (error) {
+                        message.error(error instanceof Error ? error.message : "上传失败");
+                    } finally {
+                        setUploading(false);
+                    }
+                    return false;
+                }}
+            >
+                <Button icon={<UploadOutlined />} loading={uploading}>
+                    上传
+                </Button>
+            </Upload>
+        </Flex>
+    );
 }

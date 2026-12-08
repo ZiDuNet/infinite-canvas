@@ -83,8 +83,17 @@ func SavePrompt(item model.Prompt) (model.Prompt, error) {
 	}
 	if saved, ok, err := findPrompt(db, item.ID); err != nil {
 		return item, err
-	} else if ok && item.CreatedAt == "" {
-		item.CreatedAt = saved.CreatedAt
+	} else if ok {
+		if item.CreatedAt == "" {
+			item.CreatedAt = saved.CreatedAt
+		}
+		// 前端编辑时不一定回传来源，沿用原值避免被 Save 的全字段覆盖清空。
+		if item.Source == "" {
+			item.Source = saved.Source
+		}
+		if item.AdoptedFrom == "" {
+			item.AdoptedFrom = saved.AdoptedFrom
+		}
 	}
 	item.GithubURL = ""
 	return item, db.Save(&item).Error
@@ -115,7 +124,9 @@ func ReplacePromptCategory(category model.PromptCategory, items []model.Prompt) 
 		return err
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("category = ?", category.Category).Delete(&model.Prompt{}).Error; err != nil {
+		// 只清理同步来源的旧数据：手动创建与转存的副本可能落在同一个分类下，
+		// 一并删掉会让用户自己整理的内容在下次同步时消失。
+		if err := tx.Where("category = ? AND source = ?", category.Category, model.PromptSourceSync).Delete(&model.Prompt{}).Error; err != nil {
 			return err
 		}
 		if len(items) == 0 {
@@ -123,6 +134,7 @@ func ReplacePromptCategory(category model.PromptCategory, items []model.Prompt) 
 		}
 		for i := range items {
 			items[i].Category = category.Category
+			items[i].Source = model.PromptSourceSync
 			items[i].GithubURL = ""
 		}
 		return tx.Create(&items).Error
