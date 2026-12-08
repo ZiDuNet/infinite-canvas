@@ -40,10 +40,11 @@ export function videoDurationOptionsForModel(modelName: string) {
 }
 
 export function supportsVideoFrameReferences(modelName: string, protocol = "") {
-    // LeeFun 的 VideoRequest 始终提供 first_frame / last_frame 字段，
-    // 而 cmb-* 这类模型名未必命中下面的白名单（例如 cmb-minimax-h3 不等于 minimax-h3），
-    // 所以这个渠道直接放行，避免工作台把首尾帧入口藏掉。
-    if (protocol === "leefun-video") return true;
+    // cmb-video 插件里首尾帧只有 MiniMax H3 支持：Seedance 2.0 / 2.5 都不接受，
+    // 且首尾帧不能与参考图同时出现，所以这里按模型放行而不是整个渠道放行。
+    if (protocol === "leefun-video") {
+        return /minimax/i.test(modelName);
+    }
     if (protocol === "autodl") return modelName === "minimax_h3_b99_002" || modelName === "minimax_h3_lightx2v";
     const model = modelKey(modelName);
     return (

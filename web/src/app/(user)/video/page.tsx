@@ -657,10 +657,18 @@ export default function VideoPage() {
                 return null;
             }
         }
-        const frameReferencesEnabled = !kling && supportsVideoFrameReferences(modelValue, channelProtocolForConfig({ ...configValue, model: modelValue }));
+        const activeProtocol = channelProtocolForConfig({ ...configValue, model: modelValue });
+        const frameReferencesEnabled = !kling && supportsVideoFrameReferences(modelValue, activeProtocol);
         const normalizedConfig = buildVideoConfig({ ...configValue, videoNegativePrompt: currentNegativePrompt }, modelValue);
         if (omni === "reference-to-video" && videoReferenceItems.length) normalizedConfig.videoGenerateAudio = "false";
-        const imageReferences = omni === "text-to-video" ? [] : omni === "reference-to-video" ? [...referenceItems] : [...referenceItems].slice(0, kling ? omni === "transformation" ? 4 : 2 : referenceItems.length);
+        const rawImageReferences = omni === "text-to-video" ? [] : omni === "reference-to-video" ? [...referenceItems] : [...referenceItems].slice(0, kling ? omni === "transformation" ? 4 : 2 : referenceItems.length);
+        // cmb-video 插件明确拒绝「首尾帧 + 参考图」同发（有图时会丢弃帧）。
+        // 这里优先保留首尾帧，参考图按提示忽略，避免请求被整体拒绝。
+        const usingFrames = activeProtocol === "leefun-video" && frameReferencesEnabled && Boolean(firstFrameItem || lastFrameItem);
+        if (usingFrames && rawImageReferences.length) {
+            message.warning("首尾帧与参考图不能同时使用，本次已忽略参考图");
+        }
+        const imageReferences = usingFrames ? [] : rawImageReferences;
         return { text, model: modelValue, config: normalizedConfig, references: imageReferences, firstFrame: frameReferencesEnabled ? firstFrameItem : null, lastFrame: frameReferencesEnabled ? lastFrameItem : null, videoReferences: acceptsVideoReferences ? [...videoReferenceItems].slice(0, 1) : kling ? [] : [...videoReferenceItems], audioReferences: kling ? [] : [...audioReferenceItems], taskCount: normalizeVideoCount(taskCountValue) };
     };
 
