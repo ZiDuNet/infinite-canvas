@@ -257,6 +257,9 @@ export type AdminPublicSettings = {
         mode: string;
         allowUserProvider: boolean;
     };
+    prompts?: {
+        displayMode?: string;
+    };
     announcements?: Array<{
         text: string;
         linkText?: string;

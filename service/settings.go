@@ -26,6 +26,7 @@ var adminModelHTTPClient = &http.Client{Timeout: 30 * time.Second}
 func PublicSettings() (model.PublicSetting, error) {
 	settings, err := repository.GetSettings()
 	settings = normalizeSettings(settings)
+	settings.Public.Prompts.DisplayMode = normalizePromptDisplayMode(settings.Private.Prompts.DisplayMode)
 	settings.Public.Auth.Mode = config.Cfg.AuthMode
 	// local 模式在本项目内注册，不引导去主站，因此不下发注册地址。
 	settings.Public.Auth.SignupURL = ""
@@ -1240,4 +1241,23 @@ func collectChannelModels(channels []model.ModelChannel) []string {
 	}
 	sort.Strings(result)
 	return result
+}
+
+// normalizePromptDisplayMode 兜底未知取值，默认全部展示。
+func normalizePromptDisplayMode(mode string) string {
+	switch strings.TrimSpace(mode) {
+	case model.PromptsDisplayManual, model.PromptsDisplaySync, model.PromptsDisplayNone:
+		return strings.TrimSpace(mode)
+	default:
+		return model.PromptsDisplayAll
+	}
+}
+
+// PromptDisplayMode 返回当前生效的提示词展示范围。
+func PromptDisplayMode() string {
+	settings, err := repository.GetSettings()
+	if err != nil {
+		return model.PromptsDisplayAll
+	}
+	return normalizePromptDisplayMode(settings.Private.Prompts.DisplayMode)
 }

@@ -9,13 +9,15 @@ import { useCopyText } from "@/hooks/use-copy-text";
 import { useUserStore } from "@/stores/use-user-store";
 import { useConfigStore } from "@/stores/use-config-store";
 import type { Prompt } from "@/services/api/prompts";
-import { adoptAdminPrompt, assignAdminPromptIndustries, fetchPromptIndustries, type PromptIndustry } from "@/services/api/prompts";
+import { adoptAdminPrompt, assignAdminPromptIndustries, fetchPromptIndustries, saveAdminPromptDisplayMode, type PromptIndustry } from "@/services/api/prompts";
 import { IndustryManager } from "./components/industry-manager";
 import { useAdminPrompts } from "./use-admin-prompts";
 
 export default function AdminPromptsPage() {
     const storageReady = useConfigStore((state) => state.publicSettings?.storage?.mode === "server_sqlite_s3");
     const token = useUserStore((state) => state.token);
+    const displayMode = useConfigStore((state) => state.publicSettings?.prompts?.displayMode || "all");
+    const loadPublicSettings = useConfigStore((state) => state.loadPublicSettings);
     const [industryOpen, setIndustryOpen] = useState(false);
     const [industries, setIndustries] = useState<PromptIndustry[]>([]);
 
@@ -190,8 +192,8 @@ export default function AdminPromptsPage() {
                             />
                         </Tooltip>
                     )}
-                    <Tooltip title="删除">
-                        <Button danger type="text" size="small" icon={<DeleteOutlined />} onClick={() => setDeletingPrompt(item)} />
+                    <Tooltip title={item.source === "manual" ? "删除" : "同步来源会在下次同步时重建，请改用隐藏"}>
+                        <Button danger type="text" size="small" icon={<DeleteOutlined />} disabled={item.source !== "manual"} onClick={() => setDeletingPrompt(item)} />
                     </Tooltip>
                 </Space>
             ),
@@ -297,6 +299,32 @@ export default function AdminPromptsPage() {
                         <Button key="industry" icon={<AppstoreOutlined />} onClick={() => setIndustryOpen(true)}>
                             行业分类
                         </Button>,
+                        <Dropdown
+                            key="display-mode"
+                            trigger={["click"]}
+                            menu={{
+                                selectable: true,
+                                selectedKeys: [displayMode],
+                                items: [
+                                    { key: "all", label: "全部显示（手动在前）" },
+                                    { key: "manual", label: "只显示手动创建" },
+                                    { key: "sync", label: "只显示同步导入" },
+                                    { key: "none", label: "都不显示（隐藏入口）" },
+                                ],
+                                onClick: async ({ key }) => {
+                                    if (!token) return;
+                                    try {
+                                        await saveAdminPromptDisplayMode(token, key);
+                                        await loadPublicSettings();
+                                        message.success("展示范围已更新");
+                                    } catch (error) {
+                                        message.error(error instanceof Error ? error.message : "保存失败");
+                                    }
+                                },
+                            }}
+                        >
+                            <Button icon={<EyeOutlined />}>显示设置</Button>
+                        </Dropdown>,
                         <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => setEditingPrompt({ category: defaultCategory, tags: [] })}>
                             新增
                         </Button>,

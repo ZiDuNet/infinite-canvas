@@ -180,6 +180,7 @@ func New() *gin.Engine {
 	api.GET("/prompt-industries", gin.WrapF(handler.PromptIndustries))
 	admin.POST("/prompt-industries", gin.WrapF(handler.AdminSavePromptIndustry))
 	admin.POST("/prompt-industries/assign", gin.WrapF(handler.AdminSavePromptIndustries))
+	admin.POST("/prompts/display-mode", gin.WrapF(handler.AdminSavePromptDisplayMode))
 	admin.POST("/prompts/:id/adopt", func(c *gin.Context) {
 		handler.AdminAdoptPrompt(c.Writer, c.Request, c.Param("id"))
 	})

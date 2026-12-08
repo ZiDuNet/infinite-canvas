@@ -135,6 +135,7 @@ type PublicModelChannelInfo struct {
 // PublicSetting 公开配置。
 type PublicSetting struct {
 	ModelChannel  PublicModelChannelSetting   `json:"modelChannel"`
+	Prompts       PublicPromptSetting        `json:"prompts"`
 	Auth          PublicAuthSetting           `json:"auth"`
 	Storage       PublicStorageSetting        `json:"storage"`
 	Announcements []PublicAnnouncementSetting `json:"announcements"`
@@ -173,6 +174,7 @@ type PublicLinuxDoAuthSetting struct {
 // PrivateSetting 私有配置。
 type PrivateSetting struct {
 	Channels   []ModelChannel        `json:"channels"`
+	Prompts    PromptDisplaySetting  `json:"prompts"`
 	PromptSync PromptSyncSetting     `json:"promptSync"`
 	AILog      AILogSetting          `json:"aiLog"`
 	Auth       PrivateAuthSetting    `json:"auth"`
@@ -256,4 +258,22 @@ type Setting struct {
 type Settings struct {
 	Public  PublicSetting  `json:"public"`
 	Private PrivateSetting `json:"private"`
+}
+
+// 提示词库在用户端的展示范围。
+const (
+	PromptsDisplayAll    = "all"    // 手动与同步都展示
+	PromptsDisplayManual = "manual" // 只展示手动创建
+	PromptsDisplaySync   = "sync"   // 只展示同步导入
+	PromptsDisplayNone   = "none"   // 整个提示词库入口隐藏
+)
+
+// PromptDisplaySetting 控制提示词库对用户端的可见范围。
+type PromptDisplaySetting struct {
+	DisplayMode string `json:"displayMode"`
+}
+
+// PublicPromptSetting 把展示范围下发给前端，用于隐藏导航与首页区块。
+type PublicPromptSetting struct {
+	DisplayMode string `json:"displayMode"`
 }

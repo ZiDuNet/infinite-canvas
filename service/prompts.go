@@ -1,13 +1,38 @@
 package service
 
 import (
+	"strings"
 	"time"
 
 	"github.com/tigerowo/infinite-canvas/model"
 	"github.com/tigerowo/infinite-canvas/repository"
 )
 
+// ListPrompts 供管理员使用，不做展示范围限制。
 func ListPrompts(q model.Query) (model.PromptList, error) {
+	return listPrompts(q)
+}
+
+// ListPublicPrompts 供用户端使用，按后台配置的展示范围过滤来源。
+//
+// 带关键词搜索时不过滤，保证「搜索可查全部」；
+// 展示范围为 none 时返回空结果，前端也会隐藏入口。
+func ListPublicPrompts(q model.Query) (model.PromptList, error) {
+	mode := PromptDisplayMode()
+	if mode != model.PromptsDisplayAll && strings.TrimSpace(q.Keyword) == "" {
+		switch mode {
+		case model.PromptsDisplayManual:
+			q.Source = model.PromptSourceManual
+		case model.PromptsDisplaySync:
+			q.Source = model.PromptSourceSync
+		case model.PromptsDisplayNone:
+			q.Source = "__hidden__"
+		}
+	}
+	return listPrompts(q)
+}
+
+func listPrompts(q model.Query) (model.PromptList, error) {
 	items, total, err := repository.ListPrompts(q)
 	if err != nil {
 		return model.PromptList{}, err
@@ -90,4 +115,16 @@ func promptCategoryCodes(items []model.PromptCategory) []string {
 		}
 	}
 	return codes
+}
+
+// SavePromptDisplayMode 保存提示词库的用户端展示范围。
+func SavePromptDisplayMode(mode string) error {
+	normalized := normalizePromptDisplayMode(mode)
+	settings, err := repository.GetSettings()
+	if err != nil {
+		return err
+	}
+	settings.Private.Prompts.DisplayMode = normalized
+	_, err = repository.SaveSettings(settings, now())
+	return err
 }

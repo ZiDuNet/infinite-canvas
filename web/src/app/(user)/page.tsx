@@ -6,6 +6,7 @@ import { App, Button, Image, Tag } from "antd";
 import { nanoid } from "nanoid";
 import { useRouter } from "next/navigation";
 
+import { useConfigStore } from "@/stores/use-config-store";
 import { fetchPrompts, type Prompt } from "@/services/api/prompts";
 import { cn } from "@/lib/utils";
 import { uploadAssetMediaFile } from "@/services/file-storage";
@@ -41,6 +42,7 @@ function toPendingAgentAsset(payload: InsertAssetPayload, label: string): Pendin
 }
 
 export default function IndexPage() {
+    const promptsHidden = useConfigStore((state) => state.publicSettings?.prompts?.displayMode === "none");
     const { message } = App.useApp();
     const router = useRouter();
     const effectiveConfig = useEffectiveConfig();
@@ -151,6 +153,7 @@ export default function IndexPage() {
                     <input ref={uploadInputRef} hidden type="file" accept="image/*,video/*,audio/*" onChange={onUploadInputChange} />
                 </section>
 
+                {promptsHidden ? null : (
                 <section className="relative mx-auto mb-20 max-w-6xl border-t border-stone-200 pt-12 dark:border-stone-800">
                     <div className="mb-8 grid gap-4 md:grid-cols-[1fr_auto_1fr] md:items-start">
                         <div />
@@ -196,6 +199,7 @@ export default function IndexPage() {
                         ))}
                     </div>
                 </section>
+                )}
             </section>
             <AssetPickerModal
                 open={assetPickerOpen}

@@ -67,3 +67,8 @@ export async function assignAdminPromptIndustries(token: string, promptId: strin
 export async function adoptAdminPrompt(token: string, id: string) {
     return apiPost<Prompt>(`/api/admin/prompts/${encodeURIComponent(id)}/adopt`, {}, token);
 }
+
+/** 保存提示词库在用户端的展示范围。 */
+export async function saveAdminPromptDisplayMode(token: string, displayMode: string) {
+    return apiPost<{ displayMode: string }>("/api/admin/prompts/display-mode", { displayMode }, token);
+}

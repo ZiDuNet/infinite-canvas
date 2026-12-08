@@ -56,3 +56,19 @@ func AdminSavePromptIndustries(w http.ResponseWriter, r *http.Request) {
 	}
 	OK(w, map[string]bool{"saved": true})
 }
+
+// AdminSavePromptDisplayMode 保存提示词库展示范围。
+func AdminSavePromptDisplayMode(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		DisplayMode string `json:"displayMode"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		Fail(w, "内容格式错误")
+		return
+	}
+	if err := service.SavePromptDisplayMode(request.DisplayMode); err != nil {
+		FailError(w, err)
+		return
+	}
+	OK(w, map[string]string{"displayMode": service.PromptDisplayMode()})
+}
