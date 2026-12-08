@@ -4,7 +4,7 @@ import { ChevronDown, Upload } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { App, AutoComplete, Button, Form, Input, Modal, Select, Space, Tag, Typography } from "antd";
 
-import { formatBytes, readFileAsDataUrl } from "@/lib/image-utils";
+import { formatBytes } from "@/lib/image-utils";
 import { uploadAssetMediaFile } from "@/services/file-storage";
 import { uploadImage } from "@/services/image-storage";
 import { useAssetStore, type Asset, type AssetKind, type AudioAsset, type ImageAsset, type VideoAsset } from "@/stores/use-asset-store";
@@ -118,8 +118,11 @@ export function AssetFormModal({ open, asset = null, onClose }: AssetFormModalPr
 
     const readCoverFile = async (file?: File) => {
         if (!file) return;
-        const dataUrl = await readFileAsDataUrl(file);
-        form.setFieldValue("coverUrl", dataUrl);
+        if (!file.type.startsWith("image/")) return;
+        // 走 uploadImage：配好对象存储时会上传并返回公网地址，
+        // 否则退回本地 blob。直接读成 base64 会把封面塞进数据库。
+        const image = await uploadImage(file);
+        form.setFieldValue("coverUrl", image.url);
     };
 
     const readImageFile = async (file?: File) => {
