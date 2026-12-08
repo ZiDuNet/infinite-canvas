@@ -44,7 +44,7 @@ func ListPrompts(q model.Query) ([]model.Prompt, int64, error) {
 	}
 
 	var items []model.Prompt
-	if err := tx.Order("updated_at desc").Offset(q.Offset()).Limit(q.PageSize).Find(&items).Error; err != nil {
+	if err := tx.Order("CASE WHEN source = 'manual' THEN 0 ELSE 1 END, updated_at desc").Offset(q.Offset()).Limit(q.PageSize).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	categories, _ := ListPromptCategories()
@@ -147,6 +147,16 @@ func applyPromptFilters(tx *gorm.DB, q model.Query) *gorm.DB {
 		like := "%" + q.Keyword + "%"
 		tx = tx.Where("title LIKE ? OR prompt LIKE ?", like, like)
 	}
+	if q.Source != "" {
+		tx = tx.Where("source = ?", q.Source)
+	}
+	if q.Industry != "" {
+		ids := PromptIDsByIndustry(q.Industry)
+		if len(ids) == 0 {
+			return tx.Where("1 = 0")
+		}
+		tx = tx.Where("id IN ?", ids)
+	}
 	if isActivePromptOption(q.Category) {
 		tx = tx.Where("category = ?", q.Category)
 	}
@@ -204,4 +214,13 @@ func promptJSONTagsContains(tx *gorm.DB) string {
 // isActivePromptOption 判断提示词筛选项有效状态。
 func isActivePromptOption(value string) bool {
 	return value != "" && value != "全部" && value != "all"
+}
+
+// GetPrompt 按 ID 读取单条提示词。
+func GetPrompt(id string) (model.Prompt, bool, error) {
+	db, err := DB()
+	if err != nil {
+		return model.Prompt{}, false, err
+	}
+	return findPrompt(db, id)
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyOutlined, DeleteOutlined, EditOutlined, ExportOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, SyncOutlined, UploadOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, CopyOutlined, DeleteOutlined, EditOutlined, ExportOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, SyncOutlined, UploadOutlined } from "@ant-design/icons";
 import { ProTable, type ProColumns } from "@ant-design/pro-components";
 import { Button, Card, Col, Dropdown, Flex, Form, Image, Input, Modal, Row, Select, Space, Table, Tag, Tooltip, Typography, Upload, message } from "antd";
 import { useEffect, useState } from "react";
@@ -9,10 +9,23 @@ import { useCopyText } from "@/hooks/use-copy-text";
 import { useUserStore } from "@/stores/use-user-store";
 import { useConfigStore } from "@/stores/use-config-store";
 import type { Prompt } from "@/services/api/prompts";
+import { adoptAdminPrompt, assignAdminPromptIndustries, fetchPromptIndustries, type PromptIndustry } from "@/services/api/prompts";
+import { IndustryManager } from "./components/industry-manager";
 import { useAdminPrompts } from "./use-admin-prompts";
 
 export default function AdminPromptsPage() {
     const storageReady = useConfigStore((state) => state.publicSettings?.storage?.mode === "server_sqlite_s3");
+    const token = useUserStore((state) => state.token);
+    const [industryOpen, setIndustryOpen] = useState(false);
+    const [industries, setIndustries] = useState<PromptIndustry[]>([]);
+
+    useEffect(() => {
+        void fetchPromptIndustries()
+            .then((items) => setIndustries(items || []))
+            .catch(() => undefined);
+    }, []);
+
+    const industryName = (id: string) => industries.find((item) => item.id === id)?.name || id;
     const {
         categories,
         prompts,
@@ -28,6 +41,10 @@ export default function AdminPromptsPage() {
         searchPrompts,
         changeCategory,
         changeTag,
+        source,
+        changeSource,
+        industry,
+        changeIndustry,
         changePage,
         changePageSize,
         resetFilters,
@@ -39,7 +56,7 @@ export default function AdminPromptsPage() {
         deletePrompts,
     } = useAdminPrompts();
     const copyText = useCopyText();
-    const [form] = Form.useForm<Partial<Prompt> & { tagText?: string }>();
+    const [form] = Form.useForm<Partial<Prompt> & { tagText?: string; industryIds?: string[] }>();
     const [keywordText, setKeywordText] = useState(keyword);
     const [editingPrompt, setEditingPrompt] = useState<Partial<Prompt> | null>(null);
     const [detailPrompt, setDetailPrompt] = useState<Prompt | null>(null);
@@ -60,15 +77,20 @@ export default function AdminPromptsPage() {
 
     const savePrompt = async () => {
         const value = await form.validateFields();
-        await saveAdminPrompt({
+        const { industryIds, ...rest } = value;
+        const saved = await saveAdminPrompt({
             ...editingPrompt,
-            ...value,
+            ...rest,
             category: value.category || defaultCategory,
             tags: (value.tagText || "")
                 .split(",")
                 .map((item) => item.trim())
                 .filter(Boolean),
         });
+        // 行业关联单独写，避免混进提示词主表的全字段保存。
+        if (token && saved?.id) {
+            await assignAdminPromptIndustries(token, saved.id, industryIds || []);
+        }
         setEditingPrompt(null);
     };
 
@@ -94,6 +116,22 @@ export default function AdminPromptsPage() {
                     {item.title}
                 </Typography.Link>
             ),
+        },
+        {
+            title: "来源",
+            dataIndex: "source",
+            width: 84,
+            render: (_, item) => <Tag color={item.source === "manual" ? "green" : "default"}>{item.source === "manual" ? "手动" : "同步"}</Tag>,
+        },
+        {
+            title: "行业",
+            width: 160,
+            render: (_, item) =>
+                (item.industries || []).length ? (
+                    <Flex wrap gap={4}>{(item.industries || []).map((id) => <Tag key={id} style={{ margin: 0 }}>{industryName(id)}</Tag>)}</Flex>
+                ) : (
+                    <Typography.Text type="secondary">未分类</Typography.Text>
+                ),
         },
         {
             title: "分类",
@@ -123,8 +161,35 @@ export default function AdminPromptsPage() {
                         <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => setDetailPrompt(item)} />
                     </Tooltip>
                     <Tooltip title="编辑">
-                        <Button type="text" size="small" icon={<EditOutlined />} onClick={() => setEditingPrompt(item)} />
+                        <Button
+                            type="text"
+                            size="small"
+                            icon={<EditOutlined />}
+                            onClick={() => {
+                                form.setFieldsValue({ industryIds: item.industries || [] });
+                                setEditingPrompt(item);
+                            }}
+                        />
                     </Tooltip>
+                    {item.source === "manual" ? null : (
+                        <Tooltip title="复制成手动内容并转存封面">
+                            <Button
+                                type="text"
+                                size="small"
+                                icon={<CopyOutlined />}
+                                onClick={async () => {
+                                    if (!token) return;
+                                    try {
+                                        await adoptAdminPrompt(token, item.id);
+                                        await refreshPrompts();
+                                        message.success("已生成手动副本");
+                                    } catch (error) {
+                                        message.error(error instanceof Error ? error.message : "转存失败");
+                                    }
+                                }}
+                            />
+                        </Tooltip>
+                    )}
                     <Tooltip title="删除">
                         <Button danger type="text" size="small" icon={<DeleteOutlined />} onClick={() => setDeletingPrompt(item)} />
                     </Tooltip>
@@ -152,6 +217,16 @@ export default function AdminPromptsPage() {
                             <Col flex="220px">
                                 <Form.Item label="标签">
                                     <Select mode="multiple" allowClear maxTagCount="responsive" value={tag} onChange={changeTag} options={tagOptions} placeholder="全部标签" />
+                                </Form.Item>
+                            </Col>
+                            <Col flex="140px">
+                                <Form.Item label="来源">
+                                    <Select allowClear value={source || undefined} onChange={(value) => changeSource(value || "")} placeholder="全部" options={[{ label: "手动", value: "manual" }, { label: "同步", value: "sync" }]} />
+                                </Form.Item>
+                            </Col>
+                            <Col flex="160px">
+                                <Form.Item label="行业">
+                                    <Select allowClear value={industry || undefined} onChange={(value) => changeIndustry(value || "")} placeholder="全部" options={industries.map((item) => ({ label: item.name, value: item.id }))} />
                                 </Form.Item>
                             </Col>
                             <Col flex="none">
@@ -218,6 +293,9 @@ export default function AdminPromptsPage() {
                         </Dropdown>,
                         <Button key="sync-all" icon={<SyncOutlined />} loading={isSyncing} onClick={() => void syncAllCategories()}>
                             全部同步
+                        </Button>,
+                        <Button key="industry" icon={<AppstoreOutlined />} onClick={() => setIndustryOpen(true)}>
+                            行业分类
                         </Button>,
                         <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => setEditingPrompt({ category: defaultCategory, tags: [] })}>
                             新增
@@ -345,6 +423,14 @@ export default function AdminPromptsPage() {
                     ]}
                 />
             </Modal>
+
+            <IndustryManager
+                open={industryOpen}
+                onClose={() => {
+                    setIndustryOpen(false);
+                    void fetchPromptIndustries().then((items) => setIndustries(items || [])).catch(() => undefined);
+                }}
+            />
 
             <Modal
                 title="删除提示词"

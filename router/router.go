@@ -177,6 +177,15 @@ func New() *gin.Engine {
 	bridge.POST("/lease", gin.WrapF(handler.BridgeComfyLease))
 	bridge.POST("/result", gin.WrapF(handler.BridgeComfyResult))
 	admin.POST("/storage/measure", gin.WrapF(handler.AdminMeasureStorageProvider))
+	api.GET("/prompt-industries", gin.WrapF(handler.PromptIndustries))
+	admin.POST("/prompt-industries", gin.WrapF(handler.AdminSavePromptIndustry))
+	admin.POST("/prompt-industries/assign", gin.WrapF(handler.AdminSavePromptIndustries))
+	admin.POST("/prompts/:id/adopt", func(c *gin.Context) {
+		handler.AdminAdoptPrompt(c.Writer, c.Request, c.Param("id"))
+	})
+	admin.DELETE("/prompt-industries/:id", func(c *gin.Context) {
+		handler.AdminDeletePromptIndustry(c.Writer, c.Request, c.Param("id"))
+	})
 	admin.GET("/prompt-categories", gin.WrapF(handler.AdminPromptCategories))
 	admin.POST("/prompt-categories/sync", gin.WrapF(handler.AdminSyncPromptCategories))
 	admin.POST("/prompt-categories/sync-all", gin.WrapF(handler.AdminSyncAllPromptCategories))

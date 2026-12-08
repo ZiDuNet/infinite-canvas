@@ -19,6 +19,8 @@ type Prompt struct {
 	Source string `json:"source" gorm:"index;size:16"`
 	// AdoptedFrom 记录这条手动副本来自哪个同步项，避免重复转存。
 	AdoptedFrom string   `json:"adoptedFrom" gorm:"index;size:191"`
+	// Industries 是关联的行业分类 ID，列表接口填充，不落库。
+	Industries  []string `json:"industries" gorm:"-"`
 	GithubURL   string   `json:"githubUrl" gorm:"-"`
 	Preview     string   `json:"preview"`
 	CreatedAt   string   `json:"createdAt" gorm:"size:64"`

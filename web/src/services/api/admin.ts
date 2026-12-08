@@ -105,6 +105,8 @@ export type AdminPromptQuery = {
     tag?: string[];
     page?: number;
     pageSize?: number;
+    source?: string;
+    industry?: string;
 };
 
 export type AdminAsset = {

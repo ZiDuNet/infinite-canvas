@@ -8,6 +8,8 @@ type Query struct {
 	Date     string
 	Tags     []string
 	Category string
+	Industry string
+	Source   string
 	Type     string
 	Page     int
 	PageSize int

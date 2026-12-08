@@ -17,6 +17,15 @@ func ListPrompts(q model.Query) (model.PromptList, error) {
 		return model.PromptList{}, err
 	}
 	categories := promptCategoryCodes(ListPromptCategories())
+	// 填充行业分类，列表页直接可用，前端不再逐条请求。
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	industryMap := repository.PromptIndustriesByPromptIDs(ids)
+	for i := range items {
+		items[i].Industries = industryMap[items[i].ID]
+	}
 	return model.PromptList{Items: items, Tags: tags, Categories: categories, Total: int(total)}, nil
 }
 
@@ -47,12 +56,28 @@ func SavePrompt(item model.Prompt) (model.Prompt, error) {
 }
 
 func DeletePrompt(id string) error {
+	item, ok, err := repository.GetPrompt(id)
+	if err != nil {
+		return err
+	}
+	if ok {
+		deletePromptCoverObject(item)
+	}
 	return repository.DeletePrompt(id)
 }
 
 func DeletePrompts(ids []string) error {
 	if len(ids) == 0 {
 		return nil
+	}
+	for _, id := range ids {
+		item, ok, err := repository.GetPrompt(id)
+		if err != nil {
+			return err
+		}
+		if ok {
+			deletePromptCoverObject(item)
+		}
 	}
 	return repository.DeletePrompts(ids)
 }

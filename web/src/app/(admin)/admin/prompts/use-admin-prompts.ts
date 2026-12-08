@@ -18,6 +18,8 @@ export function useAdminPrompts() {
     const [keyword, setKeyword] = useState("");
     const [category, setCategory] = useState("");
     const [tag, setTag] = useState<string[]>([]);
+    const [source, setSource] = useState("");
+    const [industry, setIndustry] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(defaultPageSize);
 
@@ -29,8 +31,8 @@ export function useAdminPrompts() {
     });
 
     const promptsQuery = useQuery({
-        queryKey: ["admin", "prompts", token, keyword, category, tag, page, pageSize],
-        queryFn: () => fetchAdminPrompts(token, { keyword, category, tag, page, pageSize }),
+        queryKey: ["admin", "prompts", token, keyword, category, tag, source, industry, page, pageSize],
+        queryFn: () => fetchAdminPrompts(token, { keyword, category, tag, source, industry, page, pageSize }),
         enabled: Boolean(token),
         retry: false,
     });
@@ -103,12 +105,23 @@ export function useAdminPrompts() {
         if (errorMessage.includes("未登录") || errorMessage.includes("权限不足") || errorMessage.includes("登录状态无效")) clearSession();
     }, [categoriesQuery.error, clearSession, message, promptsQuery.error]);
 
-    const updateFilters = (next: Partial<{ keyword: string; category: string; tag: string[]; page: number; pageSize: number }>) => {
-        const queryState = { keyword, category, tag, page, pageSize, ...next };
-        if (next.keyword !== undefined || next.category !== undefined || next.tag !== undefined || next.pageSize !== undefined) queryState.page = 1;
+    const updateFilters = (next: Partial<{ keyword: string; category: string; tag: string[]; source: string; industry: string; page: number; pageSize: number }>) => {
+        const queryState = { keyword, category, tag, source, industry, page, pageSize, ...next };
+        if (
+            next.keyword !== undefined ||
+            next.category !== undefined ||
+            next.tag !== undefined ||
+            next.source !== undefined ||
+            next.industry !== undefined ||
+            next.pageSize !== undefined
+        ) {
+            queryState.page = 1;
+        }
         setKeyword(queryState.keyword);
         setCategory(queryState.category);
         setTag(queryState.tag);
+        setSource(queryState.source);
+        setIndustry(queryState.industry);
         setPage(queryState.page);
         setPageSize(queryState.pageSize);
     };
@@ -132,6 +145,10 @@ export function useAdminPrompts() {
         searchPrompts: (value = keyword) => updateFilters({ keyword: value }),
         changeCategory: (value: string) => updateFilters({ category: value, tag: [] }),
         changeTag: (value: string[]) => updateFilters({ tag: value }),
+        source,
+        changeSource: (value: string) => updateFilters({ source: value }),
+        industry,
+        changeIndustry: (value: string) => updateFilters({ industry: value }),
         changePage: (value: number) => updateFilters({ page: value }),
         changePageSize: (value: number) => updateFilters({ pageSize: value }),
         resetFilters: () => updateFilters({ keyword: "", category: "", tag: [], page: 1, pageSize: defaultPageSize }),
