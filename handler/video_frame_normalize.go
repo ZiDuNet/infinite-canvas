@@ -29,18 +29,18 @@ func normalizeCanvasFrameFields(body []byte, contentType string) ([]byte, string
 	}
 
 	if strings.HasPrefix(mediaType, "multipart/") {
-		return normalizeFrameFormData(body, params["boundary"])
+		return normalizeFrameFormData(body, params["boundary"], contentType)
 	}
 	if strings.Contains(mediaType, "json") {
-		return normalizeFrameJSON(body)
+		return normalizeFrameJSON(body, contentType)
 	}
 	return body, contentType, nil
 }
 
 // normalizeFrameFormData 重写 multipart 表单里的首尾帧字段。
-func normalizeFrameFormData(body []byte, boundary string) ([]byte, string, error) {
+func normalizeFrameFormData(body []byte, boundary string, originalContentType string) ([]byte, string, error) {
 	if boundary == "" {
-		return body, "", nil
+		return body, originalContentType, nil
 	}
 
 	reader := multipart.NewReader(bytes.NewReader(body), boundary)
@@ -90,7 +90,9 @@ func normalizeFrameFormData(body []byte, boundary string) ([]byte, string, error
 	}
 
 	if !hasFrame {
-		return body, "", nil
+		// 没动过请求体时必须把原始 Content-Type 带回去，
+		// 否则调用方会把 multipart 当成 JSON 发出去，上游读不到 model。
+		return body, originalContentType, nil
 	}
 	if closeErr := writer.Close(); closeErr != nil {
 		return nil, "", closeErr
@@ -99,10 +101,10 @@ func normalizeFrameFormData(body []byte, boundary string) ([]byte, string, error
 }
 
 // normalizeFrameJSON 处理 JSON 请求体里的首尾帧字段。
-func normalizeFrameJSON(body []byte) ([]byte, string, error) {
+func normalizeFrameJSON(body []byte, originalContentType string) ([]byte, string, error) {
 	var payload map[string]any
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return body, "", nil
+		return body, originalContentType, nil
 	}
 
 	changed := false
@@ -124,7 +126,7 @@ func normalizeFrameJSON(body []byte) ([]byte, string, error) {
 		}
 	}
 	if !changed {
-		return body, "", nil
+		return body, originalContentType, nil
 	}
 
 	encoded, encodeErr := json.Marshal(payload)
