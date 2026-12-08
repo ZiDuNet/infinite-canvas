@@ -2496,6 +2496,8 @@ function InfiniteCanvasPage({ projectId }: { projectId: string }) {
             try {
                 const images = await Promise.all(
                     captures.map(async (capture) => {
+                        // 导演截图是中间产物、单次可生成十几张，强制留在本地，
+                        // 避免每次截图都打一遍对象存储。需要长期保存的走「加入我的素材」。
                         const image = await uploadImage(capture.dataUrl, { localOnly: true });
                         return {
                             id: nanoid(),
@@ -2760,7 +2762,9 @@ function InfiniteCanvasPage({ projectId }: { projectId: string }) {
             }
             if (!node.metadata?.content) return message.error("没有可保存的图片");
             try {
-                const stored = !node.metadata.storageKey && node.metadata.content.startsWith("blob:") ? await uploadImage(node.metadata.content, { localOnly: true }) : null;
+                // 存进「我的素材」属于长期保存，交给「全部素材云端同步」开关决定，
+                // 不再强制 localOnly，否则开关打开也不会进对象存储。
+                const stored = !node.metadata.storageKey && node.metadata.content.startsWith("blob:") ? await uploadImage(node.metadata.content) : null;
                 const imageUrl = stored?.url || node.metadata.content;
                 const storageKey = stored?.storageKey || node.metadata.storageKey;
                 const dataUrl = storageKey ? "" : imageUrl;
@@ -5796,7 +5800,9 @@ async function hydrateCanvasImages(nodes: CanvasNodeData[]) {
             if (!isCanvasImageNodeType(node.type) || (!content && !node.metadata?.storageKey)) return node;
             if (node.metadata?.storageKey) return { ...node, metadata: { ...node.metadata, content: await resolveImageUrl(node.metadata.storageKey, content) } };
             if (!content || !content.startsWith("data:image/")) return node;
-            return { ...node, metadata: { ...node.metadata, ...imageMetadata(await uploadImage(content, { localOnly: true })) } };
+            // 打开旧项目时把内联 base64 转成普通存储：开关打开就顺带上云，
+            // 关闭时退回本地 blob，行为与首次上传一致。
+            return { ...node, metadata: { ...node.metadata, ...imageMetadata(await uploadImage(content)) } };
         }),
     );
 }

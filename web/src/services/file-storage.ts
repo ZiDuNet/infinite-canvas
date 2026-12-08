@@ -34,6 +34,13 @@ export async function uploadMediaFile(input: string | Blob, prefix = "file", syn
 }
 
 export async function uploadAssetMediaFile(file: File, prefix = "asset-media"): Promise<UploadedFile> {
+    // 与图片上传保持一致：只有「全部素材云端同步」打开且存储可用时才上云，
+    // 关闭时直接留在本地，不再发多余的请求。
+    const config = await loadStorageConfig().catch(() => null);
+    const storageReady = Boolean(config && (canUseGlobalStorage(config) || (config.allowUserProvider && loadUserStorageProvider())));
+    if (!config?.autoSyncAllAssets || !storageReady) {
+        return uploadMediaFile(file, prefix);
+    }
     try {
         return await uploadMediaBlobToServer(file, file.name || `${prefix}-${nanoid()}`);
     } catch (error) {

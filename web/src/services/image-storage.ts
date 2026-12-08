@@ -379,8 +379,14 @@ export async function uploadImage(input: string | Blob, options: UploadImageOpti
         blob = url;
     }
     if (!options.localOnly) {
-        const serverUpload = await maybeUploadImageToServer(blob, options.token);
-        if (serverUpload) return serverUpload;
+        // 只有「全部素材云端同步」打开且存储可用时才上传。
+        // 关闭时保持原有行为：只在本地留 blob，不产生云端请求。
+        const config = await loadStorageConfig().catch(() => null);
+        const storageReady = Boolean(config && (canUseGlobalStorage(config) || (config.allowUserProvider && loadUserStorageProvider())));
+        if (config?.autoSyncAllAssets && storageReady) {
+            const serverUpload = await maybeUploadImageToServer(blob, options.token);
+            if (serverUpload) return serverUpload;
+        }
     }
     const storageKey = `image:${nanoid()}`;
     await store.setItem(storageKey, blob);
