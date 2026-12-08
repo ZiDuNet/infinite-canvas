@@ -111,7 +111,9 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
             // 父窗口退出登录时同步清理，否则主站已退出、画布仍保持登录态。
             if (data?.type === "newapi:logout") {
                 clearSession();
-                router.replace("/login");
+                // 带上当前路径，登录后回到原页面而不是首页。
+                const current = `${window.location.pathname}${window.location.search}`;
+                router.replace(current && current !== "/" ? `/login?redirect=${encodeURIComponent(current)}` : "/login");
                 return;
             }
             if (data?.type !== "newapi:session") return;
