@@ -136,7 +136,7 @@ export function UCloudTtsVoiceSelect({ config, model, value, onChange, enabled =
     const selected = value.startsWith("preset:") || value.startsWith("custom:") ? value : options[0]?.value;
     if (selected && !options.some((item) => item.value === selected)) options.unshift({ value: selected, label: selected.replace(/^(preset|custom):/, "") });
 
-    return <Select className="w-full" value={selected} placeholder="默认预设音色" options={options} loading={loading} showSearch optionFilterProp="label" styles={{ popup: { root: { zIndex: 1300 } } }} getPopupContainer={(trigger) => trigger.closest<HTMLElement>(".canvas-image-settings-popover") || document.body} notFoundContent={loading ? "正在读取音色…" : error || "暂无可用音色"} onOpenChange={(open) => { if (open && error) setReload((v) => v + 1); }} onChange={onChange} />;
+    return <Select className="w-full" value={selected} placeholder="默认预设音色" options={options} loading={loading} showSearch optionFilterProp="label" styles={{ popup: { root: { zIndex: 1300 } } }} getPopupContainer={(trigger) => trigger.closest(".canvas-image-settings-popover") || document.body} notFoundContent={loading ? "正在读取音色…" : error || "暂无可用音色"} onOpenChange={(open) => { if (open && error) setReload((v) => v + 1); }} onChange={onChange} />;
 }
 
 function AudioSpeechSettings({ config, model, glm, grok, miniMax, ucloud, onConfigChange, theme }: { config: AiConfig; model: string; glm: boolean; grok: boolean; miniMax: boolean; ucloud: boolean; onConfigChange: AudioSettingsPanelProps["onConfigChange"]; theme: CanvasTheme }) {
@@ -157,7 +157,7 @@ function AudioSpeechSettings({ config, model, glm, grok, miniMax, ucloud, onConf
                     officialMiniMax ? (
                         <MiniMaxTtsVoiceSelect config={config} model={model} value={voice} onChange={(value) => onConfigChange("miniMaxTtsVoice", value)} />
                     ) : (
-                        <Select className="w-full" value={voice} options={miniMaxTtsVoiceOptions} showSearch optionFilterProp="label" styles={{ popup: { root: { zIndex: 1300 } } }} getPopupContainer={(trigger: HTMLElement) => trigger.closest<HTMLElement>(".canvas-image-settings-popover") || document.body} onChange={(value) => onConfigChange("miniMaxTtsVoice", value)} />
+                        <Select className="w-full" value={voice} options={miniMaxTtsVoiceOptions} showSearch optionFilterProp="label" styles={{ popup: { root: { zIndex: 1300 } } }} getPopupContainer={(trigger: HTMLElement) => trigger.closest(".canvas-image-settings-popover") || document.body} onChange={(value) => onConfigChange("miniMaxTtsVoice", value)} />
                     )
                 ) : (
                     <div className="grid grid-cols-3 gap-2.5">
@@ -171,7 +171,7 @@ function AudioSpeechSettings({ config, model, glm, grok, miniMax, ucloud, onConf
             </SettingGroup>
             {grok || ucloud ? (
                 <SettingGroup title="语言" color={theme.node.muted}>
-                    <Select className="w-full" value={ucloud ? normalizeUCloudTtsLanguage(config.ucloudTtsLanguage, model) : normalizeGrokTtsLanguage(config.grokTtsLanguage)} options={ucloud ? ucloudTtsLanguageOptions(model) : grokTtsLanguageOptions} showSearch optionFilterProp="label" styles={{ popup: { root: { zIndex: 1300 } } }} getPopupContainer={(trigger) => trigger.closest<HTMLElement>(".canvas-image-settings-popover") || document.body} onChange={(value) => onConfigChange(ucloud ? "ucloudTtsLanguage" : "grokTtsLanguage", value)} />
+                    <Select className="w-full" value={ucloud ? normalizeUCloudTtsLanguage(config.ucloudTtsLanguage, model) : normalizeGrokTtsLanguage(config.grokTtsLanguage)} options={ucloud ? ucloudTtsLanguageOptions(model) : grokTtsLanguageOptions} showSearch optionFilterProp="label" styles={{ popup: { root: { zIndex: 1300 } } }} getPopupContainer={(trigger) => trigger.closest(".canvas-image-settings-popover") || document.body} onChange={(value) => onConfigChange(ucloud ? "ucloudTtsLanguage" : "grokTtsLanguage", value)} />
                 </SettingGroup>
             ) : null}
             {!ucloud ? (
