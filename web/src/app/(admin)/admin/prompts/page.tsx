@@ -136,7 +136,7 @@ export default function AdminPromptsPage() {
                 ),
         },
         {
-            title: "分类",
+            title: "同步分组",
             dataIndex: "category",
             width: 150,
             render: (_, item) => <Typography.Text type="secondary">{categoryName(item.category)}</Typography.Text>,
@@ -346,8 +346,11 @@ export default function AdminPromptsPage() {
                     <Form.Item name="title" label="标题" rules={[{ required: true, message: "请输入标题" }]}>
                         <Input />
                     </Form.Item>
-                    <Form.Item name="category" label="分类">
-                        <Select options={categories.map((item) => ({ label: item.name, value: item.category }))} />
+                    <Form.Item name="category" label="同步分组" tooltip="只用于归类同步导入的内容；手动创建沿用默认分组，不影响用户端展示">
+                        <Select allowClear placeholder="默认分组" options={categories.map((item) => ({ label: item.name, value: item.category }))} />
+                    </Form.Item>
+                    <Form.Item name="industryIds" label="行业分类" tooltip="用户端按行业筛选，可多选">
+                        <Select mode="multiple" allowClear maxTagCount="responsive" placeholder="选择行业，可多选" options={industries.map((item) => ({ label: item.name, value: item.id }))} />
                     </Form.Item>
                     <Form.Item name="coverUrl" label="封面">
                         <PromptCoverInput storageReady={storageReady} />
