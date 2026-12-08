@@ -112,8 +112,13 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
             const data = event.data as { type?: string; accessToken?: string } | null;
             // 父窗口退出登录时同步清理，否则主站已退出、画布仍保持登录态。
             if (data?.type === "newapi:logout") {
+                // 宿主首次挂载时也在 bootstrap 收尾里广播一次 logout，
+                // 此时画布本来就没有会话，跟着跳登录页会让用户白闪一次。
+                // 只有从"已登录"变成"登出"才需要清理并跳转。
+                const hadSession = Boolean(useUserStore.getState().token);
                 clearSession();
-                // 记下被登出前的路径，宿主随后投递 session 时用它跳回去。
+                if (!hadSession) return;
+
                 const current = `${window.location.pathname}${window.location.search}`;
                 if (current && !current.startsWith("/login")) returnPathRef.current = current;
                 router.replace(current && current !== "/" ? `/login?redirect=${encodeURIComponent(current)}` : "/login");
