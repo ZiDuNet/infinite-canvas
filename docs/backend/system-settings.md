@@ -131,3 +131,17 @@ description: settings 表中 public 和 private 配置结构说明
 | --- | --- | --- |
 | `enabled` | boolean | 是否开启定时同步，默认开启 |
 | `cron` | string | Cron 表达式，默认每天 0 点 |
+
+## public.announcements
+
+顶部条幅的公告列表，空数组表示不展示。
+
+```json
+[
+  { "text": "新模型已上线", "linkText": "查看详情", "linkUrl": "https://example.com" }
+]
+```
+
+- `linkText` 与 `linkUrl` 任一为空时，该条只显示文案
+- 多条时前端自动轮播
+- 通过 `POST /api/admin/settings` 保存，随公开设置一起下发
