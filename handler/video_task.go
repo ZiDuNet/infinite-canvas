@@ -67,7 +67,10 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		Fail(w, "未登录或权限不足")
 		return
 	}
-	taskContext := context.Background()
+	// 注入用户身份：后续的参考图/参考视频上传要检查
+	// canUseGlobalStorage(ctx)，脱离请求的 Background 会让它判定为
+	// 「服务端对象存储未启用」，即使 OSS 已经配好。
+	taskContext := service.WithUser(context.Background(), user)
 	if id := readClientVideoTaskID(r); id != "" {
 		var cleanup func()
 		taskContext, cleanup, err = service.CanvasTaskContext("video", user.ID, id)
@@ -76,6 +79,9 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer cleanup()
+		// CanvasTaskContext 从 Background 派生，用户身份在这一步会丢，
+		// 补回来供参考图/参考视频上传使用。
+		taskContext = service.WithUser(taskContext, user)
 		requestContext, cancel := context.WithCancel(r.Context())
 		stopCancel := context.AfterFunc(taskContext, cancel)
 		defer stopCancel()
