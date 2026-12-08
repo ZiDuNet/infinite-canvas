@@ -45,6 +45,8 @@ function LoginContent() {
     const login = useUserStore((state) => state.login);
     const register = useUserStore((state) => state.register);
     const setSession = useUserStore((state) => state.setSession);
+    const token = useUserStore((state) => state.token);
+    const isReady = useUserStore((state) => state.isReady);
     const isLoading = useUserStore((state) => state.isLoading);
     const linuxDoEnabled = useConfigStore((state) => state.publicSettings?.auth?.linuxDo?.enabled === true);
     const authMode = useConfigStore((state) => state.publicSettings?.auth?.mode ?? "local");
@@ -73,6 +75,12 @@ function LoginContent() {
             router.refresh();
         });
     }, [message, redirect, router, searchParams, setSession]);
+
+    // 已登录访问登录页没有意义，直接去目标页。
+    useEffect(() => {
+        if (!isReady || !token) return;
+        router.replace(redirect);
+    }, [isReady, token, redirect, router]);
 
     useEffect(() => {
         if (!allowRegister && mode === "register") setMode("login");
