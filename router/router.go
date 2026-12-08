@@ -204,6 +204,10 @@ func New() *gin.Engine {
 	admin.DELETE("/agent-skills/:id", func(c *gin.Context) {
 		handler.AdminDeleteAgentSkill(c.Writer, c.Request, c.Param("id"))
 	})
+	admin.GET("/user-products", gin.WrapF(handler.AdminUserProducts))
+	admin.GET("/user-products/:userId", func(c *gin.Context) {
+		handler.AdminUserProductDetail(c.Writer, c.Request, c.Param("userId"))
+	})
 	admin.GET("/assets", gin.WrapF(handler.AdminAssets))
 	admin.POST("/assets", gin.WrapF(handler.AdminSaveAsset))
 	admin.DELETE("/assets/:id", func(c *gin.Context) {

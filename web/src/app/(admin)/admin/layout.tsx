@@ -18,6 +18,7 @@ const adminMenus = [
     { key: "/admin/prompts", icon: <FileTextOutlined />, label: "提示词管理" },
     { key: "/admin/skills", icon: <ToolOutlined />, label: "Skill 管理" },
     { key: "/admin/assets", icon: <PictureOutlined />, label: "素材库" },
+    { key: "/admin/user-products", icon: <PictureOutlined />, label: "用户产物" },
     { key: "/admin/banners", icon: <AppstoreOutlined />, label: "轮播图" },
     { key: "/admin/announcements", icon: <NotificationOutlined />, label: "顶部公告" },
     { key: "/admin/settings", icon: <SettingOutlined />, label: "系统设置" },
@@ -50,7 +51,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     : pathname.startsWith("/admin/users")
                       ? "/admin/users"
                       : "";
-    const pageTitle = pathname.startsWith("/admin/settings") ? "系统设置" : pathname.startsWith("/admin/banners") ? "轮播图管理" : pathname.startsWith("/admin/assets") ? "素材库管理" : pathname.startsWith("/admin/skills") ? "Skill 管理" : pathname.startsWith("/admin/prompts") ? "提示词管理" : pathname.startsWith("/admin/ai-logs") ? "AI 日志" : pathname.startsWith("/admin/credit-logs") ? "算力点日志" : "用户管理";
+    const pageTitle = pathname.startsWith("/admin/settings") ? "系统设置" : pathname.startsWith("/admin/banners") ? "轮播图管理" : pathname.startsWith("/admin/user-products") ? "用户产物" : pathname.startsWith("/admin/assets") ? "素材库管理" : pathname.startsWith("/admin/skills") ? "Skill 管理" : pathname.startsWith("/admin/prompts") ? "提示词管理" : pathname.startsWith("/admin/ai-logs") ? "AI 日志" : pathname.startsWith("/admin/credit-logs") ? "算力点日志" : "用户管理";
 
     useEffect(() => {
         if (!isReady) return;
