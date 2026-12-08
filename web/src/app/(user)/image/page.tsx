@@ -2271,28 +2271,47 @@ function HistoryLogCard({
                         {expanded ? "收起" : "展开"}
                     </Button>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                    {logCategories.length ? (
-                        logCategories.map((category) => (
-                            <Tag key={category.id} className="m-0 text-[10px]" color="purple">
-                                {category.name}
+                {/* 第一行：左侧分类标签，右侧时间淡化，避免时间跟参数混在一起 */}
+                <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap gap-1">
+                        {logCategories.length ? (
+                            logCategories.map((category) => (
+                                <Tag key={category.id} className="m-0 text-[10px]" color="purple">
+                                    {category.name}
+                                </Tag>
+                            ))
+                        ) : (
+                            <Tag className="m-0 text-[10px]">未分类</Tag>
+                        )}
+                        {log.workflowName ? (
+                            <Tag className="m-0 text-[10px]" color="cyan">
+                                工作流 {log.workflowName}
                             </Tag>
-                        ))
-                    ) : (
-                        <Tag className="m-0 text-[10px]">未分类</Tag>
-                    )}
-                    {log.workflowName ? (
-                        <Tag className="m-0 text-[10px]" color="cyan">
-                            工作流 {log.workflowName}
-                        </Tag>
+                        ) : null}
+                    </div>
+                    <span className="mt-0.5 shrink-0 text-[10px] tabular-nums text-stone-400 dark:text-stone-500">{formatLogTime(log.createdAt)}</span>
+                </div>
+                {/* 第二行：模型与生成参数用分隔符串起来，比一排标签干净 */}
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-stone-500 dark:text-stone-400">
+                    <span className="max-w-[10rem] truncate font-medium text-stone-600 dark:text-stone-300">{log.model}</span>
+                    <span className="text-stone-300 dark:text-stone-600">·</span>
+                    <span>{log.config.apiMode === "chat" ? "Chat" : log.config.apiMode === "responses" ? "Responses" : "Images"}</span>
+                    <span className="text-stone-300 dark:text-stone-600">·</span>
+                    <span>{log.config.size || "auto"}</span>
+                    {log.config.quality && log.config.quality !== "auto" ? (
+                        <>
+                            <span className="text-stone-300 dark:text-stone-600">·</span>
+                            <span>{log.config.quality}</span>
+                        </>
                     ) : null}
-                    <Tag className="m-0 text-[10px]">{formatLogTime(log.createdAt)}</Tag>
-                    <Tag className="m-0 text-[10px]">{log.model}</Tag>
-                    <Tag className="m-0 text-[10px]">{log.config.apiMode === "chat" ? "Chat" : log.config.apiMode === "responses" ? "Responses" : "Images"}</Tag>
-                    <Tag className="m-0 text-[10px]">{log.config.size || "auto"}</Tag>
-                    <Tag className="m-0 text-[10px]">{log.config.quality || "auto"}</Tag>
-                    {log.config.apiMode !== "chat" && log.config.streamImages ? <Tag className="m-0 text-[10px]">流式 {log.config.streamPartialImages || "1"}</Tag> : null}
-                    <Tag className="m-0 text-[10px]">{formatDuration(log.durationMs)}</Tag>
+                    {log.config.apiMode !== "chat" && log.config.streamImages ? (
+                        <>
+                            <span className="text-stone-300 dark:text-stone-600">·</span>
+                            <span>流式 {log.config.streamPartialImages || "1"}</span>
+                        </>
+                    ) : null}
+                    <span className="text-stone-300 dark:text-stone-600">·</span>
+                    <span className="tabular-nums">{formatDuration(log.durationMs)}</span>
                 </div>
                 {log.errors[0] ? (
                     <div className="flex items-start justify-between gap-2 rounded-md bg-red-100 px-2 py-1 text-red-600 dark:bg-red-950/40 dark:text-red-300">
@@ -2312,13 +2331,9 @@ function HistoryLogCard({
                         重试
                     </Button>
                     {firstImage ? (
-                        <Button size="small" icon={<Brush className="size-3.5" />} onClick={() => closeThen(() => onMaskEdit(firstImage))}>
-                            局部重绘
-                        </Button>
+                        <Button size="small" title="局部重绘" icon={<Brush className="size-3.5" />} onClick={() => closeThen(() => onMaskEdit(firstImage))} />
                     ) : null}
-                    <Button size="small" icon={<FolderPlus className="size-3.5" />} onClick={() => setCategoryOpen((value) => !value)}>
-                        分类
-                    </Button>
+                    <Button size="small" title="分类" icon={<FolderPlus className="size-3.5" />} onClick={() => setCategoryOpen((value) => !value)} />
                     {categoryOpen ? (
                         <div className="absolute bottom-full left-0 z-20 mb-2 w-56 rounded-lg border border-stone-200 bg-background p-2 shadow-xl dark:border-stone-800 dark:bg-stone-950">
                             <div className="max-h-44 space-y-1 overflow-y-auto">
