@@ -10,6 +10,7 @@ import { replaceWorkflowChannels } from "@/services/workflow-channel-storage";
 import { STORAGE_SYNC_FAILED_EVENT, defaultUserStorageProvider, defaultUserWebDAVStorageProvider, saveUserStorageProvider, saveUserWebDAVStorageProvider } from "@/services/image-storage";
 import { defaultConfig, useConfigStore, type AiConfig } from "@/stores/use-config-store";
 import { validateUpstreamSession } from "@/lib/newapi-tokens";
+import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useChannelTranslationStore } from "@/stores/use-channel-translation-store";
 
@@ -21,6 +22,7 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     const token = useUserStore((state) => state.token);
     const user = useUserStore((state) => state.user);
     const clearSession = useUserStore((state) => state.clearSession);
+    const setTheme = useThemeStore((state) => state.setTheme);
     const hydrateUser = useUserStore((state) => state.hydrateUser);
     const adopt = useUserStore((state) => state.adopt);
     const loadPublicSettings = useConfigStore((state) => state.loadPublicSettings);
@@ -55,6 +57,23 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     // newapi 与 embed 共用同一套账号体系，两种模式都走这条链路；local 模式没有上游可比对，
     // 直接跳过，避免每次加载都白试一次被后端拒绝。
     const upstreamAuthEnabled = authMode === "newapi" || authMode === "embed";
+    // 跟随宿主的明暗模式。
+    //
+    // 嵌在 iframe 里时以宿主为准，避免出现「外面深色、里面白」的割裂；
+    // 这条监听不依赖 AUTH_MODE，纯主题同步。
+    useEffect(() => {
+        if (window.parent === window) return;
+
+        const onTheme = (event: MessageEvent) => {
+            const data = event.data as { type?: string; mode?: string } | null;
+            if (data?.type !== "newapi:theme") return;
+            setTheme(data.mode === "light" ? "light" : "dark");
+        };
+
+        window.addEventListener("message", onTheme);
+        return () => window.removeEventListener("message", onTheme);
+    }, [setTheme]);
+
     // 兜底校验：父窗口没发 newapi:logout 时（比如直接关标签页），
     // 刷新后靠上游凭据探活，失效就清掉本地会话，避免"主站已退出、画布还在登录"。
     useEffect(() => {
