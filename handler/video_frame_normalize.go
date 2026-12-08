@@ -37,7 +37,12 @@ func normalizeCanvasFrameFields(body []byte, contentType string) ([]byte, string
 	return body, contentType, nil
 }
 
-// normalizeFrameFormData 重写 multipart 表单里的首尾帧字段。
+// normalizeFrameFormData 重写 multipart 表单，把它变成上游认识的样子。
+//
+// 规则：
+//   - video_reference[] / audio_reference[] 上游不认，直接丢弃
+//   - last_frame_url 上游没有等价字段，丢弃
+//   - first_frame_url 与 input_reference[] 收敛成单个 input_reference
 func normalizeFrameFormData(body []byte, boundary string, originalContentType string) ([]byte, string, error) {
 	if boundary == "" {
 		return body, originalContentType, nil
@@ -46,7 +51,7 @@ func normalizeFrameFormData(body []byte, boundary string, originalContentType st
 	reader := multipart.NewReader(bytes.NewReader(body), boundary)
 	buffer := &bytes.Buffer{}
 	writer := multipart.NewWriter(buffer)
-	hasFrame := false
+	changed := false
 	hasReference := false
 
 	for {
@@ -59,37 +64,42 @@ func normalizeFrameFormData(body []byte, boundary string, originalContentType st
 		}
 
 		field := part.FormName()
-		isFrame := field == "first_frame_url" || field == "last_frame_url"
-		if field == "input_reference" || field == "input_reference[]" {
-			hasReference = true
-		}
+		switch field {
+		case "video_reference[]", "audio_reference[]", "last_frame_url":
+			_, _ = io.Copy(io.Discard, io.LimitReader(part, maxInlineMediaBytes))
+			changed = true
 
-		if !isFrame {
+		case "first_frame_url", "input_reference[]", "input_reference":
+			data, readErr := io.ReadAll(io.LimitReader(part, maxInlineMediaBytes))
+			if readErr != nil {
+				return nil, "", fmt.Errorf("读取参考图失败: %w", readErr)
+			}
+			if hasReference {
+				// OpenAI 只接受单张，多余的参考图丢弃但保留首个。
+				changed = true
+				continue
+			}
+			hasReference = true
+			changed = true
+			contentType := part.Header.Get("Content-Type")
+			filename := part.FileName()
+			if field == "first_frame_url" {
+				// 画布这里放的是地址文本，不是文件。
+				contentType = ""
+				filename = ""
+			}
+			if writeErr := writeFormPart(writer, "input_reference", contentType, data, filename); writeErr != nil {
+				return nil, "", writeErr
+			}
+
+		default:
 			if copyErr := copyFormPart(writer, part, field); copyErr != nil {
 				return nil, "", copyErr
 			}
-			continue
-		}
-
-		data, readErr := io.ReadAll(io.LimitReader(part, maxInlineMediaBytes))
-		if readErr != nil {
-			return nil, "", fmt.Errorf("读取首尾帧失败: %w", readErr)
-		}
-		if field == "last_frame_url" {
-			// 上游没有尾帧字段，丢掉但保持请求可继续。
-			continue
-		}
-		if hasReference {
-			// 已经有参考图就不覆盖，避免上游只支持单张时丢掉用户的选择。
-			continue
-		}
-		hasFrame = true
-		if writeErr := writeFormPart(writer, "input_reference", part.Header.Get("Content-Type"), data); writeErr != nil {
-			return nil, "", writeErr
 		}
 	}
 
-	if !hasFrame {
+	if !changed {
 		// 没动过请求体时必须把原始 Content-Type 带回去，
 		// 否则调用方会把 multipart 当成 JSON 发出去，上游读不到 model。
 		return body, originalContentType, nil
@@ -108,6 +118,13 @@ func normalizeFrameJSON(body []byte, originalContentType string) ([]byte, string
 	}
 
 	changed := false
+	// 上游不认识的参考视频/参考音频直接移除，避免整请求被拒。
+	for _, field := range []string{"video_reference", "video_reference[]", "audio_reference", "audio_reference[]"} {
+		if _, ok := payload[field]; ok {
+			delete(payload, field)
+			changed = true
+		}
+	}
 	for _, field := range canvasFrameFields {
 		value, ok := payload[field]
 		if !ok {

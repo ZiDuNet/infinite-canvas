@@ -105,3 +105,46 @@ func TestNormalizeKeepsPartHeaders(t *testing.T) {
 		t.Fatal("request body or type lost")
 	}
 }
+
+// 参考视频与参考音频上游不认识，必须丢弃，否则整个请求会被拒。
+func TestNormalizeDropsReferenceVideoAndAudio(t *testing.T) {
+	buffer := &bytes.Buffer{}
+	writer := multipart.NewWriter(buffer)
+	_ = writer.WriteField("model", "sora")
+	_ = writer.WriteField("input_reference[]", "https://example.com/img.png")
+	_ = writer.WriteField("video_reference[]", "https://example.com/v.mp4")
+	_ = writer.WriteField("audio_reference[]", "https://example.com/a.mp3")
+	_ = writer.Close()
+
+	out, outType, err := normalizeCanvasFrameFields(buffer.Bytes(), writer.FormDataContentType())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	fields := map[string]string{}
+	boundary := outType[len("multipart/form-data; boundary="):]
+	form := multipart.NewReader(bytes.NewReader(out), boundary)
+	for {
+		part, readErr := form.NextPart()
+		if readErr != nil {
+			break
+		}
+		value, _ := io.ReadAll(part)
+		fields[part.FormName()] = string(value)
+	}
+
+	if _, ok := fields["video_reference[]"]; ok {
+		t.Fatal("video_reference should be dropped")
+	}
+	if _, ok := fields["audio_reference[]"]; ok {
+		t.Fatal("audio_reference should be dropped")
+	}
+	if fields["input_reference[]"] != "" {
+		t.Fatal("input_reference[] should be renamed to input_reference")
+	}
+	if fields["input_reference"] != "https://example.com/img.png" {
+		t.Fatalf("input_reference not carried over: %q", fields["input_reference"])
+	}
+	if fields["model"] != "sora" {
+		t.Fatalf("model lost: %q", fields["model"])
+	}
+}
