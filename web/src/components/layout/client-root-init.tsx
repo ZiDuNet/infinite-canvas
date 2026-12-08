@@ -69,8 +69,8 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     // 嵌在 iframe 里时以宿主为准，避免出现「外面深色、里面白」的割裂；
     // 这条监听不依赖 AUTH_MODE，纯主题同步。
     useEffect(() => {
-        if (window.parent === window) return;
-
+        // 不判断 window.parent：独立访问时收到主题消息也无害，
+        // 而这个判断在部分嵌入环境里会误伤，导致 iframe 内也不注册监听。
         const onTheme = (event: MessageEvent) => {
             const data = event.data as { type?: string; mode?: string } | null;
             if (data?.type !== "newapi:theme") return;
