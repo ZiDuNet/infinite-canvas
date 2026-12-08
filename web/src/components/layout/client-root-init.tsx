@@ -140,13 +140,12 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
                 .then(() => {
                     // 只在停留在登录页时才需要跳走；已经在目标页就什么都不做。
                     // 目标页取自 URL 的 redirect，与手动登录共用同一套规则。
-                    if (window.location.pathname !== "/login") {
-                        router.refresh();
-                        return;
-                    }
+                    //
+                    // 跳转后不要跟 router.refresh()：它按当前（旧）路由重新取数，
+                    // 会把刚 replace 掉的导航又拽回登录页。
+                    if (window.location.pathname !== "/login") return;
                     const back = readRedirectTarget(window.location.search);
                     router.replace(back || "/");
-                    router.refresh();
                 })
                 .catch(() => message.error("外部登录失败，请重试或联系管理员"));
         };

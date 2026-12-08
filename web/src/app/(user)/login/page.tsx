@@ -71,16 +71,21 @@ function LoginContent() {
         void fetchCurrentUser(token).then((user) => {
             setSession(token, user);
             message.success("登录成功");
+            // 不要在这里调用 router.refresh()：它会重新拉取当前路由
+            // （/login），把紧接着的 replace 又拽回登录页。
             router.replace(redirect);
-            router.refresh();
         });
     }, [message, redirect, router, searchParams, setSession]);
 
     // 已登录访问登录页没有意义，直接去目标页。
+    //
+    // 这里不能等 isReady：ClientRootInit 在登录页刻意跳过 hydrateUser，
+    // isReady 会一直是 false，条件永远不成立。凭 token 是否存在判断即可，
+    // 真过期的 token 会在目标页由 hydrateUser 清掉再退回登录页。
     useEffect(() => {
-        if (!isReady || !token) return;
+        if (!token) return;
         router.replace(redirect);
-    }, [isReady, token, redirect, router]);
+    }, [token, redirect, router]);
 
     useEffect(() => {
         if (!allowRegister && mode === "register") setMode("login");
@@ -99,10 +104,9 @@ function LoginContent() {
             const action = mode === "register" ? register : login;
             await action({ username: values.username, password: values.password });
             message.success(mode === "register" ? "注册成功" : "登录成功");
-            // 只跳一次：优先回到来源页面，没有来源才回首页。
-            // 原来这里对非管理员又 replace 了 "/"，把来源页覆盖掉了。
+            // 只跳一次，且不要跟 router.refresh()：
+            // refresh 会重新拉当前路由（/login），把 replace 的结果覆盖回去。
             router.replace(redirect || "/");
-            router.refresh();
         } catch (error) {
             message.error(error instanceof Error ? error.message : "登录失败");
         }
