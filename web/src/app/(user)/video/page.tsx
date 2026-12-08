@@ -2814,7 +2814,9 @@ async function readStoredLogs() {
         await logStore.iterate<GenerationLog, void>((value) => {
             logs.push(value);
         });
-        return (await normalizeLogsSafely(logs)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const normalized = (await normalizeLogsSafely(logs)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        void backfillPublicUrls(normalized);
+        return normalized;
     } catch {
         return [];
     }
@@ -2907,16 +2909,32 @@ async function normalizeLog(log: Partial<GenerationLog>): Promise<GenerationLog>
     };
 }
 
+async function backfillPublicUrls(logs: GenerationLog[]) {
+    const patches = logs.filter((log) => {
+        const urls = [log.video?.url, ...log.references.map((item) => item.dataUrl)];
+        return urls.some((url) => /^https?:\/\//i.test(url || ""));
+    });
+    if (!patches.length) return;
+    await Promise.all(patches.map((log) => logStore.setItem(log.id, serializeLog(log)).catch(() => undefined)));
+}
+
+// 只保留公网地址：blob:/data: 落库后必然失效，而 http(s) 可直接当 src 用，
+// 免去加载阶段为每条记录查一次 /storage/objects/:id/info。
+function persistableUrl(url?: string) {
+    if (url && /^https?:\/\//i.test(url)) return url;
+    return "";
+}
+
 function serializeLog(log: GenerationLog): GenerationLog {
     return {
         ...log,
-        references: log.references.map((item) => ({ ...item, dataUrl: item.storageKey ? "" : item.dataUrl })),
-        firstFrame: log.firstFrame?.storageKey ? { ...log.firstFrame, dataUrl: "" } : log.firstFrame,
-        lastFrame: log.lastFrame?.storageKey ? { ...log.lastFrame, dataUrl: "" } : log.lastFrame,
-        videoReferences: log.videoReferences.map((item) => (item.storageKey ? { ...item, url: "" } : item)),
-        audioReferences: log.audioReferences.map((item) => (item.storageKey ? { ...item, url: "" } : item)),
+        references: log.references.map((item) => ({ ...item, dataUrl: persistableUrl(item.dataUrl) })),
+        firstFrame: log.firstFrame ? { ...log.firstFrame, dataUrl: persistableUrl(log.firstFrame.dataUrl) } : log.firstFrame,
+        lastFrame: log.lastFrame ? { ...log.lastFrame, dataUrl: persistableUrl(log.lastFrame.dataUrl) } : log.lastFrame,
+        videoReferences: log.videoReferences.map((item) => ({ ...item, url: persistableUrl(item.url) })),
+        audioReferences: log.audioReferences.map((item) => ({ ...item, url: persistableUrl(item.url) })),
         config: { ...log.config, videoElementList: serializeKlingElementList(log.config.videoElementList) },
-        video: log.video?.storageKey ? { ...log.video, url: "" } : log.video,
+        video: log.video ? { ...log.video, url: persistableUrl(log.video.url) } : log.video,
     };
 }
 

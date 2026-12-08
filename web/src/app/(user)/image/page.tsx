@@ -2727,10 +2727,26 @@ async function readStoredLogs() {
             values.push(value);
         });
         const logs = await Promise.all(values.map(normalizeLog));
-        return dedupeGenerationLogs(logs);
+        const deduped = dedupeGenerationLogs(logs);
+        void backfillPublicUrls(deduped);
+        return deduped;
     } catch {
         return [];
     }
+}
+
+/**
+ * 把解析出来的公网地址写回本地日志。
+ *
+ * 改造前的日志只存了 storageKey，每次进工作台都要为每张图查一次
+ * /storage/objects/:id/info；回填之后同一批记录只需要查一次。
+ * 不阻塞读取，失败静默——旧数据下次进来再试。
+ */
+async function backfillPublicUrls(logs: GenerationLog[]) {
+    // normalizeLog 之后 dataUrl 已经是可用地址；只有 http(s) 才值得落库。
+    const patches = logs.filter((log) => log.images.some((image) => /^https?:\/\//i.test(image.dataUrl || "")));
+    if (!patches.length) return;
+    await Promise.all(patches.map((log) => logStore.setItem(log.id, serializeLog(log)).catch(() => undefined)));
 }
 
 async function readStoredCategories() {
@@ -2903,8 +2919,12 @@ function serializeLog(log: GenerationLog): GenerationLog {
 }
 
 function persistableImageUrl(dataUrl?: string, storageKey?: string) {
+    // 已经是公网地址（OSS / 直链）就原样落库：下次加载直接当 src 用，
+    // 不必再为每张图发一次 /storage/objects/:id/info。
+    if (dataUrl && /^https?:\/\//i.test(dataUrl)) return dataUrl;
+    // blob: 与 data: 都是会话内临时地址，落库后必然失效，直接丢弃。
+    // 有 storageKey 时加载阶段会用 resolveImageUrl 现查，不影响展示。
     if (storageKey) return "";
-    if (!dataUrl?.startsWith("data:image/")) return dataUrl || "";
     return "";
 }
 
