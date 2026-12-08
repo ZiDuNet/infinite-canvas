@@ -5,6 +5,9 @@ package model
 type UserUpstreamToken struct {
 	UserID      string `json:"userId" gorm:"primaryKey;size:191"`
 	AccessToken string `json:"accessToken" gorm:"type:text"`
+	// RefreshToken 用于在 access token 过期后静默续期。
+	// 只在本项目后端使用，绝不随任何接口下发，因此 json 标记为忽略。
+	RefreshToken string `json:"-" gorm:"type:text"`
 	ExpiresAt   string `json:"expiresAt" gorm:"size:64"`
 	ObtainedAt  string `json:"obtainedAt" gorm:"size:64"`
 	UpdatedAt   string `json:"updatedAt" gorm:"size:64"`

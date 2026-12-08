@@ -88,12 +88,24 @@ func newAPIProxyCall(userID string, method string, path string) (json.RawMessage
 		body = []byte("{}")
 	}
 	var payload newAPIResponse
-	status, err := newAPICall(method, path, body, credential.AccessToken, &payload)
+	status, _, err := newAPICall(method, path, body, credential.AccessToken, &payload)
 	if err != nil {
 		return nil, err
 	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		// 上游已拒绝该凭据，本地也作废，让前端提示重新登录。
+		// access token 只有 15 分钟，先用刷新令牌静默续期并重试一次；
+		// 刷新也失败才认为登录态真的失效。
+		refreshed, refreshErr := refreshUpstreamAccessToken(userID)
+		if refreshErr == nil && refreshed != "" {
+			payload = newAPIResponse{}
+			status, _, err = newAPICall(method, path, body, refreshed, &payload)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		// 凭据确实无效，本地作废，让前端提示重新登录。
 		_ = repository.DeleteUserUpstreamToken(userID)
 		return nil, upstreamStatusError{status: http.StatusUnauthorized, message: "登录状态已失效，请重新登录"}
 	}

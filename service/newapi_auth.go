@@ -60,8 +60,9 @@ type newAPILoginData struct {
 
 // newAPICredential 上游登录态，ExpiresAt 为 0 表示上游未下发过期时间。
 type newAPICredential struct {
-	AccessToken string
-	ExpiresAt   int64
+	AccessToken  string
+	RefreshToken string
+	ExpiresAt    int64
 }
 
 // LoginWithNewAPI 使用上游 new-api 校验用户名密码，并把上游用户映射成本地用户后签发本项目 session。
@@ -110,7 +111,7 @@ func newAPIUpstreamLogin(username string, password string) (newAPICredential, er
 	lastErr := error(safeMessageError{message: "登录失败"})
 	for _, path := range newAPILoginPaths {
 		var payload newAPIResponse
-		status, err := newAPICall(http.MethodPost, path, body, "", &payload)
+		status, cookies, err := newAPICall(http.MethodPost, path, body, "", &payload)
 		if err != nil {
 			return newAPICredential{}, err
 		}
@@ -129,7 +130,7 @@ func newAPIUpstreamLogin(username string, password string) (newAPICredential, er
 		if strings.TrimSpace(data.AccessToken) == "" {
 			return newAPICredential{}, safeMessageError{message: "登录服务返回异常"}
 		}
-		return newAPICredential{AccessToken: data.AccessToken, ExpiresAt: data.AccessTokenExpiresAt}, nil
+		return newAPICredential{AccessToken: data.AccessToken, RefreshToken: refreshTokenFromCookies(cookies), ExpiresAt: data.AccessTokenExpiresAt}, nil
 	}
 	return newAPICredential{}, lastErr
 }
@@ -137,7 +138,7 @@ func newAPIUpstreamLogin(username string, password string) (newAPICredential, er
 // newAPIProfile 用 access_token 读取上游用户信息。
 func newAPIProfile(accessToken string) (newAPIUser, error) {
 	var payload newAPIResponse
-	status, err := newAPICall(http.MethodGet, newAPISelfPath, nil, accessToken, &payload)
+	status, _, err := newAPICall(http.MethodGet, newAPISelfPath, nil, accessToken, &payload)
 	if err != nil {
 		return newAPIUser{}, err
 	}
@@ -160,7 +161,7 @@ func newAPIProfile(accessToken string) (newAPIUser, error) {
 }
 
 // newAPICall 发起一次带超时的上游请求并解析 JSON 响应，返回 HTTP 状态码。
-func newAPICall(method string, path string, body []byte, accessToken string, payload *newAPIResponse) (int, error) {
+func newAPICall(method string, path string, body []byte, accessToken string, payload *newAPIResponse) (int, []*http.Cookie, error) {
 	url := config.Cfg.NewAPIBaseURL + path
 	var reader io.Reader
 	if body != nil {
@@ -168,7 +169,7 @@ func newAPICall(method string, path string, body []byte, accessToken string, pay
 	}
 	req, err := http.NewRequest(method, url, reader)
 	if err != nil {
-		return 0, safeMessageError{message: "鉴权地址无效"}
+		return 0, nil, safeMessageError{message: "鉴权地址无效"}
 	}
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
@@ -179,20 +180,20 @@ func newAPICall(method string, path string, body []byte, accessToken string, pay
 	}
 	resp, err := newAPIHTTPClient.Do(req)
 	if err != nil {
-		return 0, newAPITransportError(err)
+		return 0, nil, newAPITransportError(err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, newAPIMaxBodySize))
 	if err != nil {
-		return resp.StatusCode, newAPITransportError(err)
+		return resp.StatusCode, nil, newAPITransportError(err)
 	}
 	if err := json.Unmarshal(data, payload); err != nil {
 		if resp.StatusCode == http.StatusNotFound {
-			return resp.StatusCode, nil
+			return resp.StatusCode, resp.Cookies(), nil
 		}
-		return resp.StatusCode, safeMessageError{message: "鉴权服务返回异常"}
+		return resp.StatusCode, resp.Cookies(), safeMessageError{message: "鉴权服务返回异常"}
 	}
-	return resp.StatusCode, nil
+	return resp.StatusCode, resp.Cookies(), nil
 }
 
 // newAPITransportError 把网络错误转成明确提示，避免上层 panic 或泄漏内部细节。
@@ -269,11 +270,12 @@ func saveUpstreamCredential(userID string, credential newAPICredential) error {
 	}
 	timestamp := now()
 	_, err := repository.SaveUserUpstreamToken(model.UserUpstreamToken{
-		UserID:      userID,
-		AccessToken: accessToken,
-		ExpiresAt:   expiresAt,
-		ObtainedAt:  timestamp,
-		UpdatedAt:   timestamp,
+		UserID:       userID,
+		AccessToken:  accessToken,
+		RefreshToken: strings.TrimSpace(credential.RefreshToken),
+		ExpiresAt:    expiresAt,
+		ObtainedAt:   timestamp,
+		UpdatedAt:    timestamp,
 	})
 	return err
 }
@@ -290,4 +292,77 @@ func newAPIUsername(base string, externalID string) string {
 		}
 	}
 	return base + "-" + externalID + "-" + strings.TrimPrefix(newID(""), "-")
+}
+
+// newAPIRefreshCookieName 是 new-api 存放刷新令牌的 cookie 名。
+const newAPIRefreshCookieName = "new_api_refresh"
+
+// refreshTokenFromCookies 从登录响应的 Set-Cookie 里取出刷新令牌。
+//
+// new-api 不把 refresh token 放进响应体（json:"-"），只写 cookie；
+// 本项目后端直连上游，可以自己读 Set-Cookie 保存下来，用于过期后静默续期。
+func refreshTokenFromCookies(cookies []*http.Cookie) string {
+	for _, cookie := range cookies {
+		if cookie.Name == newAPIRefreshCookieName && strings.TrimSpace(cookie.Value) != "" {
+			return strings.TrimSpace(cookie.Value)
+		}
+	}
+	return ""
+}
+
+// refreshUpstreamAccessToken 用保存的刷新令牌换一个新的 access token。
+//
+// new-api 的 access token 只有 15 分钟，但刷新令牌是长期的。本项目后端在
+// 登录时已经把它从 Set-Cookie 里存了下来，这里自己带 Cookie 头去续期，
+// 不依赖浏览器，也不需要改上游。
+func refreshUpstreamAccessToken(userID string) (string, error) {
+	credential, ok, err := repository.GetUserUpstreamToken(userID)
+	if err != nil {
+		return "", err
+	}
+	if !ok || strings.TrimSpace(credential.RefreshToken) == "" {
+		return "", safeMessageError{message: "登录状态已失效，请重新登录"}
+	}
+
+	request, err := http.NewRequest(http.MethodPost, config.Cfg.NewAPIBaseURL+"/api/user/auth/refresh", nil)
+	if err != nil {
+		return "", safeMessageError{message: "鉴权地址无效"}
+	}
+	request.Header.Set("Accept", "application/json")
+	request.AddCookie(&http.Cookie{Name: newAPIRefreshCookieName, Value: credential.RefreshToken})
+
+	response, err := newAPIHTTPClient.Do(request)
+	if err != nil {
+		return "", newAPITransportError(err)
+	}
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(response.Body, newAPIMaxBodySize))
+	if err != nil {
+		return "", newAPITransportError(err)
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return "", safeMessageError{message: "登录状态已失效，请重新登录"}
+	}
+
+	var payload newAPIResponse
+	if err := json.Unmarshal(body, &payload); err != nil || !payload.Success {
+		return "", safeMessageError{message: "登录状态已失效，请重新登录"}
+	}
+	var data newAPILoginData
+	if len(payload.Data) > 0 {
+		_ = json.Unmarshal(payload.Data, &data)
+	}
+	accessToken := strings.TrimSpace(data.AccessToken)
+	if accessToken == "" {
+		return "", safeMessageError{message: "登录状态已失效，请重新登录"}
+	}
+
+	// 刷新响应可能轮换刷新令牌，能拿到就一并更新。
+	nextRefresh := refreshTokenFromCookies(response.Cookies())
+	if nextRefresh == "" {
+		nextRefresh = credential.RefreshToken
+	}
+	_ = saveUpstreamCredential(userID, newAPICredential{AccessToken: accessToken, RefreshToken: nextRefresh, ExpiresAt: data.AccessTokenExpiresAt})
+	return accessToken, nil
 }

@@ -77,7 +77,9 @@ func AdoptPrompt(id string) (model.Prompt, error) {
 
 	cover := original.CoverURL
 	if cover != "" {
-		if _, _, own := resolveOwnStorageObject(cover); !own {
+		if _, provider, own := resolveOwnStorageObject(cover); !own && provider.Type != "" {
+			// 有可用对象存储才转存封面；没配存储时保留原地址，
+			// 否则转存必然失败，整个复制动作也跟着做不了。
 			mirrored, mirrorErr := adoptRemoteCover(cover)
 			if mirrorErr != nil {
 				return model.Prompt{}, mirrorErr

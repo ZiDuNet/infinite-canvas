@@ -157,3 +157,26 @@ description: 当前版本已实现但仍需人工验证的变更项
 待人工验证
 - 走 new-api 之类的 OpenAI 兼容渠道发首帧，是否不再报 `unexpected file field`
 - `leefun-video` 渠道是否仍按 `first_frame` / `last_frame` 正常透传（不应被这段影响）
+
+## 上游登录态静默续期
+
+背景：new-api 的 access token 只有 15 分钟（`AccessTokenTTL = 15 * time.Minute`），
+刷新令牌只写在 `Set-Cookie` 里（`new_api_refresh`，`json:"-"` 不进响应体），
+浏览器跨域无法携带。之前画布每 15 分钟就被上游 401 踢回登录页。
+
+做法
+- 登录时从上游响应的 `Set-Cookie` 里取出 `new_api_refresh`，存进 `user_upstream_tokens.refresh_token`
+- `POST /api/newapi/*` 遇到 401/403 时，先用刷新令牌调 `/api/user/auth/refresh` 续期，再重试一次
+- 刷新也失败才清本地凭据并提示重新登录
+- 刷新响应如果轮换了刷新令牌，一并更新
+- 全程在服务端完成，前端无感知，也不需要改 new-api
+
+另一处改动
+- 上游探活失败不再清理画布会话：画布 JWT 有效期 7 天，本地画布、素材库、
+  提示词这些不依赖上游的功能不应因为 15 分钟令牌过期而不可用
+
+待人工验证
+- 登录后 `user_upstream_tokens.refresh_token` 是否有值
+- 放置 15 分钟以上，画布是否仍然可以正常调用 AI 接口而无需重新登录
+- 手动把库里的 `access_token` 改成无效值，调 `/api/newapi/validate` 是否返回 `valid: true` 并写回新令牌
+- 上游彻底吊销会话后，是否退回到「请重新登录」提示
