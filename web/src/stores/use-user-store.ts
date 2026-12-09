@@ -28,6 +28,18 @@ export const useUserStore = create<UserStore>()(
             setSession: (token, user) => set({ token, user, isReady: true }),
             clearSession: () => set({ token: "", user: null, isReady: true }),
             hydrateUser: async () => {
+                // 必须先等 persist 从 localStorage 恢复完。
+                // 否则首次渲染时 get().token 还是空字符串，
+                // 会把「还没读完」当成「没登录」，直接把人踢去登录页，
+                // admin 路由守卫那边就会看到 isReady=true 且无 token。
+                if (!useUserStore.persist.hasHydrated()) {
+                    await new Promise<void>((resolve) => {
+                        const unsubscribe = useUserStore.persist.onFinishHydration(() => {
+                            unsubscribe();
+                            resolve();
+                        });
+                    });
+                }
                 const token = get().token;
                 if (!token) {
                     set({ user: null, isReady: true });
