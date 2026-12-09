@@ -9,6 +9,9 @@ test("built-in protocol options keep LeeFun first and drop retired channels", ()
         { label: "OpenAI", value: "openai" },
         { label: "Gemini", value: "gemini" },
         { label: "火山方舟", value: "ark" },
+        { label: "MiniMax", value: "minimax" },
+        { label: "UCloud", value: "ucloud" },
+        { label: "MiMo（小米）", value: "mimo" },
         { label: "ComfyUI", value: "comfyui" },
     ]);
 });
@@ -20,6 +23,9 @@ test("built-in protocols retain all existing default URLs and API Key links", ()
         openai: "https://api.openai.com",
         gemini: "https://generativelanguage.googleapis.com",
         ark: "https://ark.cn-beijing.volces.com/api/v3",
+        minimax: "https://metaso.cn/api/minimax",
+        ucloud: "https://cp.compshare.cn",
+        mimo: "https://api.xiaomimimo.com",
         comfyui: "",
         grok2api: "",
         minimax: "https://metaso.cn/api/minimax",
@@ -34,7 +40,9 @@ test("built-in protocols retain all existing default URLs and API Key links", ()
     assert.deepEqual(modelChannelApiKeyUrls, {
         minimax: "https://metaso.cn/minimax-h3/?s=tt",
         apimart: "https://apimart.ai/register?aff=fWMrEv",
-        "88api": "https://88api.ai/sign-up?aff=25ty",
+        "88api": "https://88api.net/sign-up?aff=25ty",
+        minimax: "https://metaso.cn/minimax-h3/?s=tt",
+        ucloud: "https://www.compshare.cn/video-studio?ytag=GPU_YY_YX_git-tigerowo/infinite-canvas",
         mimo: "https://platform.xiaomimimo.com/?ref=JFZQR2",
     });
 });
