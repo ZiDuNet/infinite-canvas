@@ -28,20 +28,17 @@ test("built-in protocols retain all existing default URLs and API Key links", ()
         mimo: "https://api.xiaomimimo.com",
         comfyui: "",
         grok2api: "",
-        minimax: "https://metaso.cn/api/minimax",
         apimart: "https://api.apimart.ai",
         "88api": "https://88api.net",
         tokendance: "https://tokendance.space/gateway",
         runninghub: "https://www.runninghub.cn",
         autodl: "https://autodl.art",
         kie: "https://api.kie.ai/api/v1",
-        mimo: "https://api.xiaomimimo.com",
     });
     assert.deepEqual(modelChannelApiKeyUrls, {
         minimax: "https://metaso.cn/minimax-h3/?s=tt",
         apimart: "https://apimart.ai/register?aff=fWMrEv",
         "88api": "https://88api.net/sign-up?aff=25ty",
-        minimax: "https://metaso.cn/minimax-h3/?s=tt",
         ucloud: "https://www.compshare.cn/video-studio?ytag=GPU_YY_YX_git-tigerowo/infinite-canvas",
         mimo: "https://platform.xiaomimimo.com/?ref=JFZQR2",
     });
