@@ -16,9 +16,9 @@ export const modelChannelProtocols = [
 // 只参与类型收窄与默认地址表，不再出现在任何选择列表里；后端 handler 保持不动。
 const retiredModelChannelProtocols = [
     { value: "grok2api", label: "Grok2API", baseUrl: "" },
-    { value: "apimart", label: "APIMart", baseUrl: "https://api.apimart.ai/v1", apiKeyUrl: "https://apimart.ai/register?aff=fWMrEv", directRequestPlan: true },
-    { value: "88api", label: "88API", baseUrl: "https://88api.net/v1", apiKeyUrl: "https://88api.net/sign-up?aff=25ty" },
-    { value: "tokendance", label: "TokenDance", baseUrl: "https://tokendance.space/gateway/v1", directRequestPlan: true },
+    { value: "apimart", label: "APIMart", baseUrl: "https://api.apimart.ai", apiKeyUrl: "https://apimart.ai/register?aff=fWMrEv", directRequestPlan: true },
+    { value: "88api", label: "88API", baseUrl: "https://88api.net", apiKeyUrl: "https://88api.net/sign-up?aff=25ty" },
+    { value: "tokendance", label: "TokenDance", baseUrl: "https://tokendance.space/gateway", directRequestPlan: true },
     { value: "runninghub", label: "RunningHub", baseUrl: "https://www.runninghub.cn" },
     { value: "autodl", label: "AutoDL", baseUrl: "https://autodl.art", directRequestPlan: true },
     { value: "kie", label: "KIE", baseUrl: "https://api.kie.ai/api/v1", directRequestPlan: true },
