@@ -136,6 +136,7 @@ type PublicModelChannelInfo struct {
 type PublicSetting struct {
 	ModelChannel  PublicModelChannelSetting   `json:"modelChannel"`
 	Prompts       PublicPromptSetting        `json:"prompts"`
+	Embed         PublicEmbedSetting         `json:"embed"`
 	Auth          PublicAuthSetting           `json:"auth"`
 	Storage       PublicStorageSetting        `json:"storage"`
 	Announcements []PublicAnnouncementSetting `json:"announcements"`
@@ -271,6 +272,11 @@ const (
 // PromptDisplaySetting 控制提示词库对用户端的可见范围。
 type PromptDisplaySetting struct {
 	DisplayMode string `json:"displayMode"`
+}
+
+// PublicEmbedSetting 把允许注入会话的来源下发给前端做 postMessage 校验。
+type PublicEmbedSetting struct {
+	AllowedOrigins []string `json:"allowedOrigins"`
 }
 
 // PublicPromptSetting 把展示范围下发给前端，用于隐藏导航与首页区块。

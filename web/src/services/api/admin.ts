@@ -260,6 +260,9 @@ export type AdminPublicSettings = {
     prompts?: {
         displayMode?: string;
     };
+    embed?: {
+        allowedOrigins?: string[];
+    };
     announcements?: Array<{
         text: string;
         linkText?: string;

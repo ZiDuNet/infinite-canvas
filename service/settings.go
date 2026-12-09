@@ -27,6 +27,7 @@ func PublicSettings() (model.PublicSetting, error) {
 	settings, err := repository.GetSettings()
 	settings = normalizeSettings(settings)
 	settings.Public.Prompts.DisplayMode = normalizePromptDisplayMode(settings.Private.Prompts.DisplayMode)
+	settings.Public.Embed.AllowedOrigins = parseAllowedOrigins(config.Cfg.EmbedAllowedOrigins)
 	settings.Public.Auth.Mode = config.Cfg.AuthMode
 	// local 模式在本项目内注册，不引导去主站，因此不下发注册地址。
 	settings.Public.Auth.SignupURL = ""
@@ -1260,4 +1261,19 @@ func PromptDisplayMode() string {
 		return model.PromptsDisplayAll
 	}
 	return normalizePromptDisplayMode(settings.Private.Prompts.DisplayMode)
+}
+
+// parseAllowedOrigins 把逗号分隔的来源解析成去重后的列表。
+func parseAllowedOrigins(raw string) []string {
+	seen := map[string]bool{}
+	result := []string{}
+	for _, item := range strings.Split(raw, ",") {
+		origin := strings.TrimRight(strings.TrimSpace(item), "/")
+		if origin == "" || seen[origin] {
+			continue
+		}
+		seen[origin] = true
+		result = append(result, origin)
+	}
+	return result
 }

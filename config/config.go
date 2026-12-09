@@ -22,6 +22,9 @@ type Config struct {
 	NewAPIBaseURL       string `env:"NEW_API_BASE_URL" envDefault:"https://aiapi2.leefun.top"`
 	// 登录页「去主站注册」的跳转地址，随公开设置下发，改完重启即生效。
 	SignupURL string `env:"SIGNUP_URL" envDefault:"https://aiapi.leefun.top/sign-up"`
+	// EmbedAllowedOrigins 是允许向画布 postMessage 注入会话的来源白名单，
+	// 逗号分隔。留空表示不限制（仅建议在完全受控的内网环境使用）。
+	EmbedAllowedOrigins string `env:"EMBED_ALLOWED_ORIGINS" envDefault:"https://aiapi.leefun.top,https://huabu.leefun.top"`
 	StorageDriver       string `env:"STORAGE_DRIVER" envDefault:"sqlite"`
 	DatabaseDSN         string `env:"DATABASE_DSN" envDefault:"data/infinite-canvas.db"`
 	LinuxDoAuthorizeURL string `env:"LINUX_DO_AUTHORIZE_URL" envDefault:"https://connect.linux.do/oauth2/authorize"`

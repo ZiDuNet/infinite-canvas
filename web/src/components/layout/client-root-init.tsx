@@ -33,6 +33,7 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const isLoginPage = pathname === "/login" || pathname === "/admin/login";
+    const allowedEmbedOrigins = useConfigStore((state) => state.publicSettings?.embed?.allowedOrigins);
     const isTokenDanceCallback = pathname === "/tokendance/callback";
     const adminRemoteTokenRef = useRef("");
     const accountSessionRef = useRef({ token, userId: user?.id || "" });
@@ -107,6 +108,13 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
         if (window.parent === window) return;
         window.parent.postMessage({ type: "newapi:ready" }, "*");
         const onMessage = (event: MessageEvent) => {
+            // 只接受白名单来源。没有这道校验时，任意页面只要 iframe 嵌入画布
+            // 就能投递 newapi:logout 把用户踢下线，或用自己账号的 accessToken
+            // 篡改当前会话（会话固定攻击）。
+            // 白名单为空表示未配置，此时保留旧行为以免打断既有部署。
+            if (allowedEmbedOrigins && allowedEmbedOrigins.length > 0 && !allowedEmbedOrigins.includes(event.origin)) {
+                return;
+            }
             const data = event.data as { type?: string; accessToken?: string } | null;
             // 父窗口退出登录时同步清理，否则主站已退出、画布仍保持登录态。
             if (data?.type === "newapi:logout") {
@@ -151,7 +159,7 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
         };
         window.addEventListener("message", onMessage);
         return () => window.removeEventListener("message", onMessage);
-    }, [upstreamAuthEnabled, adopt, clearSession, isLoginPage, message, router]);
+    }, [upstreamAuthEnabled, adopt, clearSession, isLoginPage, message, router, allowedEmbedOrigins]);
 
 	useEffect(() => {
 		if (!token || adminRemoteTokenRef.current === token) return;
