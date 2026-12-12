@@ -21,7 +21,9 @@ func newSafeProxyHTTPClient() *http.Client {
 	transport.DialContext = safeProxyDialContext
 	return &http.Client{
 		Transport: transport,
-		Timeout:   5 * time.Minute,
+		// 代理外部图片只该等一小会儿：上游图床常常慢到几十 KB/s，
+		// 一旦挂住，旧值 5 分钟会让任务卡在「生成中」很久。
+		Timeout: 60 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > 5 {
 				return errors.New("重定向次数过多")

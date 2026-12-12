@@ -293,6 +293,12 @@ func runCanvasImageTask(task model.CanvasImageTask, user model.AuthUser, body []
 		saveFailedCanvasImageTask(task, err.Error(), responseDetail)
 		return
 	}
+	// 上游有时直接返回 data:image/...;base64 的内联图片。
+	// 直接存进 image_url 会让单条记录膨胀到几 MB，前端拉状态、
+	// 写 IndexedDB 都会失败，界面就一直卡在「生成中」。
+	// 这里先把内联图片落到对象存储，换成可访问的 URL。
+	imageURLs = persistInlineCanvasImages(ctx, imageURLs)
+
 	task.Status = "completed"
 	task.Progress = 100
 	task.CompletedAt = taskTime()
@@ -807,6 +813,27 @@ func readCanvasTaskSources(r *http.Request) []string {
 				result = append(result, strings.TrimSpace(item))
 			}
 		}
+	}
+	return result
+}
+
+// persistInlineCanvasImages 把 data URL 形式的图片上传到对象存储，返回可访问地址。
+//
+// 上传失败时保留原始 data URL：宁可让这条记录大一点，也不要因为存储没配好
+// 而丢掉用户已经生成的图片。
+func persistInlineCanvasImages(ctx context.Context, urls []string) []string {
+	result := make([]string, len(urls))
+	copy(result, urls)
+	for index, url := range result {
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(url)), "data:image/") {
+			continue
+		}
+		uploaded, err := uploadInlineMedia(ctx, url)
+		if err != nil {
+			log.Printf("canvas image inline persist failed: index=%d err=%v", index, err)
+			continue
+		}
+		result[index] = uploaded
 	}
 	return result
 }

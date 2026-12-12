@@ -195,6 +195,9 @@ func AdminMeasureStorageProvider(w http.ResponseWriter, r *http.Request) {
 }
 
 // ProxyImage 代理图片请求（解决跨域和机器人检测问题）。
+// maxProxyImageBytes 是单张代理图片允许的最大体积（32MB）。
+const maxProxyImageBytes = 32 << 20
+
 func ProxyImage(w http.ResponseWriter, r *http.Request) {
 	targetURL := r.URL.Query().Get("url")
 	if targetURL == "" {
@@ -231,7 +234,8 @@ func ProxyImage(w http.ResponseWriter, r *http.Request) {
 	isImage := strings.HasPrefix(contentType, "image/")
 	var data []byte
 	if isImage {
-		data, err = io.ReadAll(resp.Body)
+		// 限制单张图的体积，避免恶意或异常的大图把进程内存打满。
+		data, err = io.ReadAll(io.LimitReader(resp.Body, maxProxyImageBytes))
 		if err != nil {
 			FailWithStatus(w, http.StatusBadGateway, "代理图片请求失败")
 			return

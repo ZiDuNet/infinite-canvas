@@ -134,6 +134,9 @@ const CATEGORY_STORE_KEY = "infinite-canvas:image_generation_categories";
 const WORKBENCH_LAYOUT_KEY = "infinite-canvas:image-workbench-layout";
 const RESULT_VIEW_MODE_KEY = "infinite-canvas:image-result-view-mode";
 const IMAGE_TASK_POLL_INTERVAL_MS = 10000;
+// 超过这个时间还没有任何结果，就认为是卡死了：后端可能等上游超时、
+// 或者上游返回的内联图太大导致状态写不回来。不能让用户对着转圈干等。
+const IMAGE_TASK_STUCK_TIMEOUT_MS = 5 * 60 * 1000;
 const WORKFLOW_BUTTON_POSITION_KEY = "infinite-canvas:workflow-button-position";
 const logStore = localforage.createInstance({ name: "infinite-canvas", storeName: "image_generation_logs" });
 const categoryStore = localforage.createInstance({ name: "infinite-canvas", storeName: "image_generation_categories" });
@@ -263,7 +266,21 @@ export default function ImagePage() {
         if (!pendingLogCount || !context) return;
         pollPendingLogsOnce(logsRef.current, context);
         const timer = window.setInterval(() => pollPendingLogsOnce(logsRef.current, context), IMAGE_TASK_POLL_INTERVAL_MS);
-        return () => window.clearInterval(timer);
+        // 看门狗：卡太久就主动标失败，避免界面永远停在「生成中」。
+        const watchdog = window.setInterval(() => {
+            const stuck = logsRef.current.filter((log) => log.status === "生成中" && Date.now() - log.createdAt > IMAGE_TASK_STUCK_TIMEOUT_MS);
+            if (!stuck.length) return;
+            void Promise.all(stuck.map(async (log) => {
+                const message = "生成超时，请检查模型渠道是否可用后重试";
+                const nextLog = { ...log, status: "失败" as const, durationMs: Date.now() - log.createdAt, failCount: 1, errors: [message], errorDetails: [message], lastPolledAt: Date.now() };
+                await saveLog(nextLog);
+                setResults((value) => value.filter((item) => !imageResultMatchesLog(item, nextLog)));
+            }));
+        }, IMAGE_TASK_POLL_INTERVAL_MS);
+        return () => {
+            window.clearInterval(timer);
+            window.clearInterval(watchdog);
+        };
     }, [pendingLogCount, token, userId]);
 
     const setWorkbenchLayout = (layout: WorkbenchLayout) => {

@@ -111,7 +111,7 @@ func uploadInlineMedia(ctx context.Context, dataURL string) (string, error) {
 	// data:[<mime>][;base64],<payload>
 	comma := strings.IndexByte(dataURL, ',')
 	if comma < 0 {
-		return "", fmt.Errorf("视频参考图的 data URL 格式无效")
+		return "", fmt.Errorf("内联媒体的 data URL 格式无效")
 	}
 
 	header := dataURL[len("data:"):comma]
@@ -131,14 +131,14 @@ func uploadInlineMedia(ctx context.Context, dataURL string) (string, error) {
 	}
 
 	if len(payload) > maxInlineMediaBytes {
-		return "", fmt.Errorf("视频参考图过大（超过 25MB），请先上传后再引用 URL")
+		return "", fmt.Errorf("内联媒体过大（超过 25MB），请先上传后再引用 URL")
 	}
 
 	var raw []byte
 	if isBase64 {
 		decoded, err := base64.StdEncoding.DecodeString(payload)
 		if err != nil {
-			return "", fmt.Errorf("视频参考图解码失败: %w", err)
+			return "", fmt.Errorf("内联媒体解码失败: %w", err)
 		}
 		raw = decoded
 	} else {
@@ -158,7 +158,7 @@ func uploadInlineMedia(ctx context.Context, dataURL string) (string, error) {
 // multipart 表单与 data URL 两条路径共用，避免重复实现上传细节。
 func uploadVideoMediaBytes(ctx context.Context, filename string, mediaType string, data []byte) (string, error) {
 	if len(data) == 0 {
-		return "", fmt.Errorf("视频参考文件为空")
+		return "", fmt.Errorf("媒体文件为空")
 	}
 	if mediaType == "" {
 		mediaType = "application/octet-stream"
@@ -166,10 +166,10 @@ func uploadVideoMediaBytes(ctx context.Context, filename string, mediaType strin
 
 	uploaded, err := service.UploadStorageObjectWithProvider(ctx, filename, mediaType, data, nil)
 	if err != nil {
-		return "", fmt.Errorf("视频参考文件上传失败: %w", err)
+		return "", fmt.Errorf("媒体文件上传失败: %w", err)
 	}
 	if strings.TrimSpace(uploaded.URL) == "" {
-		return "", fmt.Errorf("视频参考文件上传成功但没有返回可访问地址")
+		return "", fmt.Errorf("媒体文件上传成功但没有返回可访问地址")
 	}
 	return uploaded.URL, nil
 }
