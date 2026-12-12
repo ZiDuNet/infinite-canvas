@@ -257,6 +257,9 @@ func runCanvasImageTask(task model.CanvasImageTask, user model.AuthUser, body []
 		return
 	}
 	defer cleanup()
+	// 注入用户身份：后续把内联图/上游图转存对象存储时要检查 canUseGlobalStorage，
+	// 脱离请求的 ctx 会让它判定为「服务端对象存储未启用」，即使 OSS 已经配好。
+	ctx = service.WithUser(ctx, user)
 	current := taskTime()
 	task.Status = "processing"
 	task.Progress = 10
@@ -297,7 +300,7 @@ func runCanvasImageTask(task model.CanvasImageTask, user model.AuthUser, body []
 	// 直接存进 image_url 会让单条记录膨胀到几 MB，前端拉状态、
 	// 写 IndexedDB 都会失败，界面就一直卡在「生成中」。
 	// 这里先把内联图片落到对象存储，换成可访问的 URL。
-	imageURLs = persistInlineCanvasImages(ctx, imageURLs)
+	imageURLs = persistCanvasImages(ctx, imageURLs)
 
 	task.Status = "completed"
 	task.Progress = 100
@@ -817,23 +820,76 @@ func readCanvasTaskSources(r *http.Request) []string {
 	return result
 }
 
-// persistInlineCanvasImages 把 data URL 形式的图片上传到对象存储，返回可访问地址。
+// persistCanvasImages 把上游返回的图片统一落成自己的可访问地址。
 //
-// 上传失败时保留原始 data URL：宁可让这条记录大一点，也不要因为存储没配好
-// 而丢掉用户已经生成的图片。
-func persistInlineCanvasImages(ctx context.Context, urls []string) []string {
+// 上游的返回形态不固定，三种都要兜住：
+//   - data:image/...;base64 内联图：必须转存，否则几 MB 的字符串会撑爆记录；
+//   - 可访问的图片 URL：转存到自己的存储，避免上游图床过期或限速后图片失效；
+//   - 拉不动的 URL：保留原地址，至少前端还能尝试直连。
+//
+// 任何一步失败都保留原值——宁可记录大一点或依赖上游图床，
+// 也不要丢掉用户已经生成出来的图片。
+func persistCanvasImages(ctx context.Context, urls []string) []string {
 	result := make([]string, len(urls))
 	copy(result, urls)
 	for index, url := range result {
-		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(url)), "data:image/") {
-			continue
+		trimmed := strings.TrimSpace(url)
+		lowered := strings.ToLower(trimmed)
+		switch {
+		case strings.HasPrefix(lowered, "data:image/"):
+			uploaded, err := uploadInlineMedia(ctx, trimmed)
+			if err != nil {
+				log.Printf("canvas image inline persist failed: index=%d err=%v", index, err)
+				continue
+			}
+			result[index] = uploaded
+		case strings.HasPrefix(lowered, "http://") || strings.HasPrefix(lowered, "https://"):
+			uploaded, err := persistRemoteCanvasImage(ctx, trimmed)
+			if err != nil {
+				log.Printf("canvas image remote persist failed: index=%d url=%s err=%v", index, trimmed, err)
+				continue
+			}
+			result[index] = uploaded
 		}
-		uploaded, err := uploadInlineMedia(ctx, url)
-		if err != nil {
-			log.Printf("canvas image inline persist failed: index=%d err=%v", index, err)
-			continue
-		}
-		result[index] = uploaded
 	}
 	return result
+}
+
+// persistRemoteCanvasImage 下载上游图片并转存到自己的存储。
+func persistRemoteCanvasImage(ctx context.Context, url string) (string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("User-Agent", "Mozilla/5.0 (compatible; infinite-canvas)")
+	response, err := service.SafeProxyHTTPClient().Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return "", fmt.Errorf("下载图片失败: %s", response.Status)
+	}
+	contentType := response.Header.Get("Content-Type")
+	// 上游常见返回数量上限；超出的图不转存，保留原地址。
+	const maxCanvasImageBytes = 32 << 20
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxCanvasImageBytes))
+	if err != nil {
+		return "", err
+	}
+	if len(data) == 0 {
+		return "", fmt.Errorf("下载图片为空")
+	}
+	if !strings.HasPrefix(strings.ToLower(contentType), "image/") {
+		contentType = http.DetectContentType(data)
+	}
+	if !strings.HasPrefix(strings.ToLower(contentType), "image/") {
+		return "", fmt.Errorf("响应不是图片: %s", contentType)
+	}
+	extension := ""
+	if extensions, mimeErr := mime.ExtensionsByType(contentType); mimeErr == nil && len(extensions) > 0 {
+		extension = extensions[0]
+	}
+	filename := fmt.Sprintf("canvas-image-%d%s", time.Now().UnixNano(), extension)
+	return uploadVideoMediaBytes(ctx, filename, contentType, data)
 }

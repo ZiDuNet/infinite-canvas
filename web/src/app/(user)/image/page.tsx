@@ -944,7 +944,11 @@ export default function ImagePage() {
     };
 
     const pollImageTaskLogsOnce = async (pendingLogs: GenerationLog[], context: WorkflowPollContext) => {
-        const active = () => !context.signal.aborted && useUserStore.getState().token === context.token;
+        // 只因为组件卸载/切换才放弃更新。
+        // 曾经这里还比较 token 是否变化：上游登录态过期会让 token 变空，
+        // 于是所有已经查回来的任务结果被当成「用户变了」直接丢弃，
+        // 界面就一直停在「生成中」。任务本身属于该用户，结果该照常展示。
+        const active = () => !context.signal.aborted;
         const ids = pendingLogs.map(imageLogTaskId).filter(Boolean);
         if (!ids.length) return;
         pendingLogs.forEach((log) => pollingLogIdsRef.current.add(log.id));
