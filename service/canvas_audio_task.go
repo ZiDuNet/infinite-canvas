@@ -70,6 +70,9 @@ func GetUserCanvasAudioTask(userID string, id string) (model.CanvasAudioTask, bo
 }
 
 func SaveCanvasAudioTask(task model.CanvasAudioTask) (model.CanvasAudioTask, error) {
+	if err := assertStoredMediaURLs(task.AudioURL); err != nil {
+		return task, err
+	}
 	task.UpdatedAt = now()
 	return repository.UpdateCanvasAudioTask(task)
 }

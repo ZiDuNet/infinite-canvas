@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/google/uuid"
@@ -100,7 +101,27 @@ func DeleteUserCanvasImageTask(userID string, id string) error {
 	return repository.DeleteUserCanvasImageTask(strings.TrimSpace(userID), strings.TrimSpace(id))
 }
 
+// ErrMediaURLRequired 表示调用方试图把媒体原文（base64 / data URL）写进数据库。
+var ErrMediaURLRequired = errors.New("媒体必须以链接形式保存，不能写入原文")
+
+// assertStoredMediaURLs 是最后一道防线：库里的媒体字段只放链接。
+//
+// 上游经常直接返回 data:image/...;base64 的内联图，如果任一调用路径
+// 漏了转存，几 MB 的原文就会写进记录，把库撑大、让前端拉不动。
+// 这里直接拒绝，宁可让任务失败也不要污染数据。
+func assertStoredMediaURLs(values ...string) error {
+	for _, value := range values {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(value)), "data:") {
+			return ErrMediaURLRequired
+		}
+	}
+	return nil
+}
+
 func SaveCanvasImageTask(task model.CanvasImageTask) (model.CanvasImageTask, error) {
+	if err := assertStoredMediaURLs(append([]string{task.ImageURL}, task.ImageURLs...)...); err != nil {
+		return task, err
+	}
 	task.UpdatedAt = now()
 	return repository.UpdateCanvasImageTask(task)
 }

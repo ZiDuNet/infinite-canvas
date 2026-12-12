@@ -300,7 +300,13 @@ func runCanvasImageTask(task model.CanvasImageTask, user model.AuthUser, body []
 	// 直接存进 image_url 会让单条记录膨胀到几 MB，前端拉状态、
 	// 写 IndexedDB 都会失败，界面就一直卡在「生成中」。
 	// 这里先把内联图片落到对象存储，换成可访问的 URL。
-	imageURLs = persistCanvasImages(ctx, imageURLs)
+	imageURLs, persistErr := persistCanvasImages(ctx, imageURLs)
+	if persistErr != nil {
+		// 图片原文不入库是硬约束：转存不了就明确失败，
+		// 不要把几 MB 的 base64 写进 image_url。
+		saveFailedCanvasImageTask(task, "图片已生成但无法保存："+persistErr.Error(), responseDetail)
+		return
+	}
 
 	task.Status = "completed"
 	task.Progress = 100
@@ -380,7 +386,13 @@ func runCanvasAudioTask(task model.CanvasAudioTask, user model.AuthUser, body []
 	task.Progress = 100
 	task.CompletedAt = taskTime()
 	task.ResponseBody = "[binary audio]"
-	task.AudioURL = "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(payload)
+	// 音频同样只存链接：先把字节落到对象存储，拿不到地址就明确失败。
+	audioURL, persistErr := uploadVideoMediaBytes(ctx, fmt.Sprintf("canvas-audio-%d", time.Now().UnixNano()), mimeType, payload)
+	if persistErr != nil {
+		saveFailedCanvasAudioTask(task, "音频已生成但无法保存："+persistErr.Error(), fmt.Sprintf("响应大小：%d bytes", len(payload)))
+		return
+	}
+	task.AudioURL = audioURL
 	task.StorageKey = ""
 	task.MimeType = mimeType
 	task.Bytes = int64(len(payload))
@@ -829,30 +841,40 @@ func readCanvasTaskSources(r *http.Request) []string {
 //
 // 任何一步失败都保留原值——宁可记录大一点或依赖上游图床，
 // 也不要丢掉用户已经生成出来的图片。
-func persistCanvasImages(ctx context.Context, urls []string) []string {
-	result := make([]string, len(urls))
-	copy(result, urls)
-	for index, url := range result {
+func persistCanvasImages(ctx context.Context, urls []string) ([]string, error) {
+	result := make([]string, 0, len(urls))
+	var lastErr error
+	for index, url := range urls {
 		trimmed := strings.TrimSpace(url)
 		lowered := strings.ToLower(trimmed)
 		switch {
-		case strings.HasPrefix(lowered, "data:image/"):
+		case strings.HasPrefix(lowered, "data:"):
 			uploaded, err := uploadInlineMedia(ctx, trimmed)
 			if err != nil {
 				log.Printf("canvas image inline persist failed: index=%d err=%v", index, err)
+				lastErr = err
 				continue
 			}
-			result[index] = uploaded
+			result = append(result, uploaded)
 		case strings.HasPrefix(lowered, "http://") || strings.HasPrefix(lowered, "https://"):
 			uploaded, err := persistRemoteCanvasImage(ctx, trimmed)
 			if err != nil {
 				log.Printf("canvas image remote persist failed: index=%d url=%s err=%v", index, trimmed, err)
+				lastErr = err
 				continue
 			}
-			result[index] = uploaded
+			result = append(result, uploaded)
+		default:
+			lastErr = fmt.Errorf("无法识别的图片地址")
 		}
 	}
-	return result
+	if len(result) == 0 {
+		if lastErr == nil {
+			lastErr = fmt.Errorf("上游没有返回可用的图片")
+		}
+		return nil, lastErr
+	}
+	return result, nil
 }
 
 // persistRemoteCanvasImage 下载上游图片并转存到自己的存储。
