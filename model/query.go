@@ -7,9 +7,12 @@ type Query struct {
 	Keyword  string
 	Date     string
 	Tags     []string
-	Category string
-	Industry string
-	Source   string
+	Category        string
+	Industry        string
+	Source          string
+	Exclude         []string
+	IncludeDisabled bool
+	SkipTags        bool
 	Type     string
 	Page     int
 	PageSize int

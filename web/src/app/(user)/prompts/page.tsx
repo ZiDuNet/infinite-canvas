@@ -19,6 +19,7 @@ export default function PromptsPage() {
     const [titleInput, setTitleInput] = useState("");
     const [titleKeyword, setTitleKeyword] = useState("");
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
+    const [selectedCategory, setSelectedCategory] = useState(ALL_PROMPTS_OPTION);
     const [selectedIndustry, setSelectedIndustry] = useState("");
     const [industries, setIndustries] = useState<PromptIndustry[]>([]);
     const [selectedPrompt, setSelectedPrompt] = useState<Prompt | null>(null);
@@ -26,7 +27,7 @@ export default function PromptsPage() {
     const copyText = useCopyText();
     // 保留行业筛选（本 fork 用行业替代了上游的同步分组筛选），
     // 同时沿用上游的瀑布流数据准备。
-    const { query, items: promptItems, tags: promptTags, total: totalPrompts } = usePromptList({ keyword: titleKeyword, tags: selectedTags, category: ALL_PROMPTS_OPTION, industry: selectedIndustry });
+    const { query, items: promptItems, tags: promptTags, categories: promptCategoryOptions, total: totalPrompts } = usePromptList({ keyword: titleKeyword, tags: selectedTags, category: selectedCategory, industry: selectedIndustry });
     const masonryItems = useMemo(() => promptItems.map((item) => ({ key: item.id, data: item })), [promptItems]);
 
     useEffect(() => {
@@ -34,6 +35,13 @@ export default function PromptsPage() {
             .then((items) => setIndustries(items || []))
             .catch(() => undefined);
     }, []);
+
+    useEffect(() => {
+        // 分类来源被管理员隐藏后，已选中的分类要退回「全部」。
+        if (query.isSuccess && selectedCategory !== ALL_PROMPTS_OPTION && !promptCategoryOptions.includes(selectedCategory)) {
+            setSelectedCategory(ALL_PROMPTS_OPTION);
+        }
+    }, [promptCategoryOptions, query.isSuccess, selectedCategory]);
 
     useEffect(() => {
         if (query.isError) {
@@ -84,6 +92,16 @@ export default function PromptsPage() {
                                 <Input size="large" className="w-full" prefix={<Search className="size-4 text-stone-400" />} value={titleInput} placeholder="按标题查询，按 Enter 搜索" onChange={(event) => setTitleInput(event.target.value)} onPressEnter={searchByTitleInput} />
                             </div>
                             <div className="mx-auto mt-6 grid max-w-6xl gap-3 text-left">
+                                <div className="grid gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:items-start">
+                                    <div className="pt-2 text-xs font-medium text-stone-500 dark:text-stone-400">分类</div>
+                                    <div className="flex flex-wrap gap-2">
+                                        {promptCategoryOptions.map((category) => (
+                                            <Tag.CheckableTag key={category} checked={selectedCategory === category} className={cn("prompt-filter-tag", selectedCategory === category && "is-active")} onChange={() => setSelectedCategory(category)}>
+                                                {category}
+                                            </Tag.CheckableTag>
+                                        ))}
+                                    </div>
+                                </div>
                                 {industries.length ? (
                                     <div className="grid gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:items-start">
                                         <div className="pt-2 text-xs font-medium text-stone-500 dark:text-stone-400">行业</div>

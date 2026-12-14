@@ -139,6 +139,7 @@ func New() *gin.Engine {
 	v1.POST("/user-data/assets", gin.WrapF(handler.SaveUserAssetData))
 	api.GET("/proxy-image", gin.WrapF(handler.ProxyImage))
 	api.GET("/prompts", middleware.OptionalAuth, gin.WrapF(handler.Prompts))
+	api.GET("/prompt-categories", gin.WrapF(handler.PromptCategories))
 	api.GET("/agent-skills", gin.WrapF(handler.AgentSkills))
 	api.GET("/agent-skills/:id/file", func(c *gin.Context) {
 		handler.AgentSkillFile(c.Writer, c.Request, c.Param("id"))
@@ -188,6 +189,10 @@ func New() *gin.Engine {
 		handler.AdminDeletePromptIndustry(c.Writer, c.Request, c.Param("id"))
 	})
 	admin.GET("/prompt-categories", gin.WrapF(handler.AdminPromptCategories))
+	admin.POST("/prompt-categories", gin.WrapF(handler.AdminSavePromptCategory))
+	admin.DELETE("/prompt-categories/:category", func(c *gin.Context) {
+		handler.AdminDeletePromptCategory(c.Writer, c.Request, c.Param("category"))
+	})
 	admin.POST("/prompt-categories/sync", gin.WrapF(handler.AdminSyncPromptCategories))
 	admin.POST("/prompt-categories/sync-all", gin.WrapF(handler.AdminSyncAllPromptCategories))
 	admin.GET("/prompts", gin.WrapF(handler.AdminPrompts))

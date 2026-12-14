@@ -63,6 +63,8 @@ func parseQuery(r *http.Request) model.Query {
 		Category: q.Get("category"),
 		Industry: q.Get("industry"),
 		Source:   q.Get("source"),
+		Exclude:  q["exclude"],
+		SkipTags: q.Get("skipTags") == "1" || q.Get("skipTags") == "true",
 		Type:     q.Get("type"),
 		Page:     page,
 		PageSize: pageSize,

@@ -60,6 +60,9 @@ export function ClientRootInit({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (!isLoginPage) void hydrateUser();
     }, [hydrateUser, isLoginPage]);
+    useEffect(() => {
+        if (!isLoginPage) void useChannelTranslationStore.getState().load(user?.id || "guest");
+    }, [isLoginPage, user?.id]);
 
     // 挂在 iframe 里且启用 new-api 账号时，主动向父窗口索要 accessToken 换取本项目 session。
     // newapi 与 embed 共用同一套账号体系，两种模式都走这条链路；local 模式没有上游可比对，
